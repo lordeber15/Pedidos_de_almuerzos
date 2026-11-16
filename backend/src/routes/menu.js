@@ -1,10 +1,10 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import { query } from '../db/pool.js';
 import { parseMenu, MenuFormatError } from '../logic/menuParser.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { requiereAdmin } from '../auth.js';
 
-export const routerMenu = Router();
+export const routerMenu = crearRouter();
 
 // POST /api/menu/publicar  { texto }  (admin)
 // Publica el menú del día pegando el texto. Desactiva el anterior y activa el nuevo.

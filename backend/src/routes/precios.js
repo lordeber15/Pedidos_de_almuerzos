@@ -1,8 +1,8 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import { query } from '../db/pool.js';
 import { requiereAdmin } from '../auth.js';
 
-export const routerPrecios = Router();
+export const routerPrecios = crearRouter();
 
 const TIPOS = ['entrada_fondo', 'ceviche_fondo', 'solo_entrada', 'solo_ceviche'];
 

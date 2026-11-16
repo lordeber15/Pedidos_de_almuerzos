@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import { query } from '../db/pool.js';
 import { requiereAdmin } from '../auth.js';
 import { textoListaPedidos } from '../logic/listaPedidos.js';
@@ -12,7 +12,7 @@ import {
 } from '../logic/deudas.js';
 import { hoy } from './pedidos.js';
 
-export const routerCobros = Router();
+export const routerCobros = crearRouter();
 
 // Pedidos de una fecha para cobros. `excepcion` indica que el comensal tiene
 // una excepcion de esa fecha o posterior: su pedido impago no impide cerrar

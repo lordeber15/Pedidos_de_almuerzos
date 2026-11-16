@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import bcrypt from 'bcryptjs';
 import { query } from '../db/pool.js';
 import { firmarToken, requiereAdmin } from '../auth.js';
 import { horaCierre, guardarHoraCierre } from '../logic/cierre.js';
+import { limitarIntentos, limitadorAdmin, marcarFallo } from '../logic/intentos.js';
 
-export const routerAdmin = Router();
+export const routerAdmin = crearRouter();
 
 // GET /api/admin/hora-cierre  (admin)
 // Hora diaria de cierre de pedidos configurada ("HH:MM") o null (sin corte).
@@ -26,7 +27,8 @@ routerAdmin.put('/hora-cierre', requiereAdmin, async (req, res) => {
 });
 
 // POST /api/admin/login  { usuario, password }
-routerAdmin.post('/login', async (req, res) => {
+// Limite: 5 logins fallidos por cliente -> bloqueo de 15 minutos.
+routerAdmin.post('/login', limitarIntentos(limitadorAdmin), async (req, res) => {
   const { usuario, password } = req.body || {};
   const { rows } = await query('SELECT usuario, password_hash FROM config_admin WHERE id = 1');
   const admin = rows[0];
@@ -36,6 +38,7 @@ routerAdmin.post('/login', async (req, res) => {
   const usuarioOk = usuario === admin.usuario;
   const passwordOk = await bcrypt.compare(String(password ?? ''), admin.password_hash);
   if (!usuarioOk || !passwordOk) {
+    marcarFallo(res);
     return res.status(401).json({ error: 'Credenciales invalidas.' });
   }
   const token = firmarToken({ rol: 'admin', usuario: admin.usuario });

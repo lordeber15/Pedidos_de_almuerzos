@@ -1,10 +1,10 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import { query } from '../db/pool.js';
 import { calcularPrecioBase } from '../logic/precios.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { deudasPendientes, mensajeDeuda, resumenDeuda, tieneExcepcion } from '../logic/deudas.js';
 
-export const routerPedidos = Router();
+export const routerPedidos = crearRouter();
 
 async function cargarPrecios() {
   const { rows } = await query('SELECT tipo, monto FROM precios');

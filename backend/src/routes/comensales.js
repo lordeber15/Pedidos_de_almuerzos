@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { crearRouter } from '../router.js';
 import bcrypt from 'bcryptjs';
 import { query } from '../db/pool.js';
 import { pinLookup } from '../logic/pin.js';
@@ -6,15 +6,16 @@ import { pedidoConMonto } from '../logic/totales.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { deudasPendientes, resumenDeuda, tieneExcepcion } from '../logic/deudas.js';
 import { hoy } from './pedidos.js';
+import { limitarIntentos, limitadorPin, marcarFallo } from '../logic/intentos.js';
 
-export const routerComensales = Router();
+export const routerComensales = crearRouter();
 
 const FORMATO_PIN = /^\d{4}$/;
 
 // POST /api/comensales/registro  { nombre, pin }
 // Crea el comensal con el PIN hasheado. El PIN es unico e irrepetible:
 // la llave de busqueda (pin_lookup) tiene indice unico en la base de datos.
-routerComensales.post('/registro', async (req, res) => {
+routerComensales.post('/registro', limitarIntentos(limitadorPin), async (req, res) => {
   const { nombre, pin } = req.body || {};
   if (!nombre || !String(nombre).trim()) {
     return res.status(400).json({ error: 'El nombre es obligatorio.' });
@@ -34,6 +35,8 @@ routerComensales.post('/registro', async (req, res) => {
   } catch (err) {
     // Unicidad de PIN garantizada por el indice unico sobre pin_lookup
     if (err.code === '23505') {
+      // Cuenta como intento fallido: revela que ese PIN existe.
+      marcarFallo(res);
       return res.status(409).json({ error: 'Ese PIN ya esta en uso. Elige otro PIN.' });
     }
     throw err;
@@ -44,7 +47,8 @@ const PIN_NO_REGISTRADO = 'PIN_NO_REGISTRADO';
 
 // POST /api/comensales/identificar  { pin }
 // Reidentifica por PIN: devuelve el nombre asociado sin volver a registrarse.
-routerComensales.post('/identificar', async (req, res) => {
+// Limite: 5 PINs fallidos por cliente -> bloqueo de 15 minutos.
+routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req, res) => {
   const { pin } = req.body || {};
   if (!FORMATO_PIN.test(String(pin))) {
     return res.status(400).json({ error: 'El PIN debe tener exactamente 4 digitos.' });
@@ -60,11 +64,13 @@ routerComensales.post('/identificar', async (req, res) => {
   // frontend lo usa para dar la bienvenida y pedir el nombre, sin confundirlo
   // con cualquier otro 404 (por ejemplo una URL de API mal configurada).
   if (!fila) {
+    marcarFallo(res);
     return res.status(404).json({ error: 'PIN no registrado.', codigo: PIN_NO_REGISTRADO });
   }
   // Verificacion extra con bcrypt por si hubiera una colision de la llave
   const ok = await bcrypt.compare(String(pin), fila.pin_hash);
   if (!ok) {
+    marcarFallo(res);
     return res.status(404).json({ error: 'PIN no registrado.', codigo: PIN_NO_REGISTRADO });
   }
 

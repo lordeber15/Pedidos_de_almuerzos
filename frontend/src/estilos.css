@@ -1911,3 +1911,112 @@ button .cargando {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === pantalla publica: comensal === */
+/* Banner con el nombre de quien pide: fijo arriba de la tarjeta mientras se
+   desplaza por el formulario. Fondo opaco (capa suave sobre superficie) para
+   que el contenido no se transparente en modo oscuro. */
+.comensal-banner {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)) var(--sp-4);
+  padding: var(--sp-3) var(--sp-5);
+  background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--surface);
+  border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.comensal-banner-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.comensal-banner-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.comensal-banner-etiqueta {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.comensal-banner-nombre {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  line-height: 1.15;
+  /* --primary-dark: contraste suficiente en claro y oscuro sobre el fondo rojizo */
+  color: var(--primary-dark);
+  overflow-wrap: anywhere;
+}
+
+.comensal-banner-fecha {
+  display: block;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+}
+
+button.comensal-banner-cambiar {
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-2);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  button.comensal-banner-cambiar:hover:not(:disabled) {
+    background: transparent;
+    color: var(--primary-dark);
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* Pantallas bajas (teléfonos chicos, teclado abierto): el banner deja de
+   ser fijo para no quitarle espacio al formulario junto con la barra de
+   confirmación, que sí queda fija abajo. */
+@media (max-height: 700px) {
+  .comensal-banner {
+    position: static;
+  }
+}
+
+/* Recordatorio del nombre en la barra de confirmación y en el ticket */
+.cta-comensal {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.cta-comensal strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+
+.ticket-comensal {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-soft);
+  font-size: var(--fs-sm);
+}
+
+.ticket-comensal strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+}
