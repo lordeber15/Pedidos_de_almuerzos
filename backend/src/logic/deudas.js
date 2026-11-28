@@ -16,8 +16,10 @@ function deliveryTotal() {
 
 // Nucleo puro: a partir de TODOS los pedidos de los dias involucrados (el
 // reparto del delivery depende del dia completo) devuelve las deudas de
-// fechas anteriores a `hoy`, opcionalmente de un solo comensal.
-export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null } = {}) {
+// fechas anteriores a `hoy`, opcionalmente de un solo comensal. Con
+// `incluirHoy` tambien devuelve lo pendiente de hoy (marcado `es_hoy`): no
+// bloquea al comensal, pero el administrador lo ve como deuda actual.
+export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null, incluirHoy = false } = {}) {
   const porFecha = new Map();
   for (const p of pedidos) {
     if (!porFecha.has(p.fecha)) porFecha.set(p.fecha, []);
@@ -26,7 +28,7 @@ export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null } = {
 
   const deudas = [];
   for (const [fecha, lista] of [...porFecha].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    if (hoy && fecha >= hoy) continue;
+    if (hoy && (incluirHoy ? fecha > hoy : fecha >= hoy)) continue;
     for (const p of resumir(lista, delivery).pedidos) {
       if (p.estado !== 'pendiente') continue;
       if (comensalId !== null && Number(p.comensal_id) !== Number(comensalId)) continue;
@@ -38,6 +40,7 @@ export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null } = {
         entrada: p.entrada,
         fondo: p.fondo,
         monto: p.total,
+        es_hoy: Boolean(hoy) && fecha === hoy,
       });
     }
   }
@@ -65,6 +68,7 @@ export function resumenDeuda(deudas) {
 }
 
 // Agrupa las deudas por comensal para la vista del administrador.
+// `total_anterior` es la deuda que bloquea; `total_hoy`, lo pendiente de hoy.
 export function agruparPorComensal(deudas) {
   const grupos = new Map();
   for (const d of deudas) {
@@ -74,7 +78,12 @@ export function agruparPorComensal(deudas) {
     grupos.get(d.comensal_id).pedidos.push(d);
   }
   return [...grupos.values()]
-    .map((g) => ({ ...g, total: sumarMontos(g.pedidos) }))
+    .map((g) => ({
+      ...g,
+      total: sumarMontos(g.pedidos),
+      total_anterior: sumarMontos(g.pedidos.filter((d) => !d.es_hoy)),
+      total_hoy: sumarMontos(g.pedidos.filter((d) => d.es_hoy)),
+    }))
     .sort((a, b) => a.comensal.localeCompare(b.comensal, 'es'));
 }
 
@@ -101,8 +110,9 @@ export function pendientesSinExcepcion(pedidos) {
   return pedidos.filter((p) => p.estado !== 'pagado' && !p.excepcion);
 }
 
-// Deudas (fecha < hoy) desde la base; con `comensalId` solo las suyas.
-export async function deudasPendientes(hoy, comensalId = null) {
+// Deudas (fecha < hoy, o <= hoy con `incluirHoy`) desde la base; con
+// `comensalId` solo las suyas.
+export async function deudasPendientes(hoy, comensalId = null, { incluirHoy = false } = {}) {
   const { rows } = await query(
     `SELECT p.id, p.comensal_id, c.nombre AS comensal,
             to_char(p.fecha, 'YYYY-MM-DD') AS fecha,
@@ -111,13 +121,14 @@ export async function deudasPendientes(hoy, comensalId = null) {
      JOIN comensales c ON c.id = p.comensal_id
      WHERE p.fecha IN (
        SELECT DISTINCT fecha FROM pedidos
-       WHERE estado = 'pendiente' AND fecha < $1
+       WHERE estado = 'pendiente'
+         AND (fecha < $1 OR ($3::boolean AND fecha = $1))
          AND ($2::int IS NULL OR comensal_id = $2)
      )
      ORDER BY p.fecha, p.id`,
-    [hoy, comensalId]
+    [hoy, comensalId, incluirHoy]
   );
-  return calcularDeudas(rows, deliveryTotal(), { hoy, comensalId });
+  return calcularDeudas(rows, deliveryTotal(), { hoy, comensalId, incluirHoy });
 }
 
 // Nucleo puro: hay una excepcion vigente? Vale la otorgada entre la deuda

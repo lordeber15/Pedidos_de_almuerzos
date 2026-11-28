@@ -109,3 +109,19 @@ test('cierre: un pendiente sin excepcion bloquea, con excepcion no', () => {
   const conBloqueo = [...dia, { id: 3, comensal: 'Bea', estado: 'pendiente', excepcion: false }];
   assert.deepEqual(pendientesSinExcepcion(conBloqueo).map((p) => p.id), [3]);
 });
+
+test('incluirHoy: suma lo pendiente de hoy marcado como es_hoy', () => {
+  const deudas = calcularDeudas(PEDIDOS, DELIVERY, { hoy: HOY, incluirHoy: true });
+  const hoy = deudas.filter((d) => d.es_hoy);
+  assert.deepEqual(hoy.map((d) => d.id), [6]);
+  assert.equal(hoy[0].monto, 20); // 15 + 5 (unico pedido de hoy)
+  const luis = agruparPorComensal(deudas).find((g) => g.comensal === 'Luis');
+  assert.deepEqual([luis.total, luis.total_anterior, luis.total_hoy], [20, 0, 20]);
+  const ana = agruparPorComensal(deudas).find((g) => g.comensal === 'Ana');
+  assert.deepEqual([ana.total, ana.total_anterior, ana.total_hoy], [27.17, 27.17, 0]);
+});
+
+test('sin incluirHoy el pedido de hoy sigue sin ser deuda', () => {
+  const deudas = calcularDeudas(PEDIDOS, DELIVERY, { hoy: HOY });
+  assert.ok(deudas.every((d) => !d.es_hoy));
+});

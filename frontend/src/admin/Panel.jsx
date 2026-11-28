@@ -4,6 +4,7 @@ import {
   IconoAlerta,
   IconoCandado,
   IconoEtiqueta,
+  IconoGrafico,
   IconoLista,
   IconoMenu,
   IconoMonedas,
@@ -16,6 +17,7 @@ import TabPrecios from './TabPrecios.jsx';
 import TabHorario from './TabHorario.jsx';
 import TabCobros from './TabCobros.jsx';
 import TabDeudas from './TabDeudas.jsx';
+import TabEstadisticas from './TabEstadisticas.jsx';
 import TabPassword from './TabPassword.jsx';
 
 const PESTANAS = [
@@ -25,6 +27,7 @@ const PESTANAS = [
   ['horario', 'Horario', IconoReloj],
   ['cobros', 'Cobros del día', IconoMonedas],
   ['deudas', 'Deudas', IconoAlerta],
+  ['estadisticas', 'Estadísticas', IconoGrafico],
   ['password', 'Contraseña', IconoCandado],
 ];
 
@@ -127,6 +130,7 @@ export default function Panel({ onSalir }) {
         {pestania === 'horario' && <TabHorario />}
         {pestania === 'cobros' && <TabCobros />}
         {pestania === 'deudas' && <TabDeudas />}
+        {pestania === 'estadisticas' && <TabEstadisticas />}
         {pestania === 'password' && <TabPassword />}
       </div>
     </div>

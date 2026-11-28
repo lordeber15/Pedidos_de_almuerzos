@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Aviso, Cargando, Esqueleto, IconoCheck, useToast } from '../ui.jsx';
+import { Aviso, Cargando, Esqueleto, IconoCheck, Soles, useToast } from '../ui.jsx';
 import Vacio from './Vacio.jsx';
 
-// Pestaña con las deudas de días anteriores (cerrados o no) por comensal.
-// Quien debe no puede pedir; el administrador puede cobrar la deuda o darle
-// permiso para pedir (excepción) que vale hasta que pague todo.
+// Pestaña con la deuda actual por comensal: lo pendiente de días anteriores
+// (cerrados o no) más lo pendiente de hoy. Solo la deuda anterior impide
+// pedir; el administrador puede cobrarla o darle permiso para pedir
+// (excepción), que vale hasta que pague todo.
 export default function TabDeudas() {
   const notificar = useToast();
   const [datos, setDatos] = useState(null);
@@ -62,11 +63,40 @@ export default function TabDeudas() {
     <section className="tarjeta">
       <h2>Deudas pendientes</h2>
       <p className="nota">
-        Pedidos sin pagar de días anteriores. Quien debe no puede pedir hasta
-        pagar, salvo que le permitas pedir: el permiso vale hasta que pague
-        todo y sus nuevos pedidos se suman a la deuda.
+        Deuda actual: pedidos sin pagar de días anteriores más los de hoy.
+        Solo la deuda de días anteriores impide pedir, salvo que le permitas
+        pedir: el permiso vale hasta que pague todo y sus nuevos pedidos se
+        suman a la deuda.
       </p>
       <Aviso mensaje={mensaje} />
+      {datos && datos.comensales.length > 0 && (
+        <div className="resumen">
+          <div className="dato pendiente">
+            <span className="dato-etiqueta">Deuda actual</span>
+            <span className="dato-valor"><Soles valor={datos.totales.total} /></span>
+            <span className="dato-sub">{datos.comensales.length} comensal(es)</span>
+          </div>
+          <div className="dato">
+            <span className="dato-etiqueta">Días anteriores</span>
+            <span className="dato-valor"><Soles valor={datos.totales.anterior} /></span>
+            <span className="dato-sub">{datos.totales.pedidos_anteriores} pedido(s)</span>
+          </div>
+          <div className="dato">
+            <span className="dato-etiqueta">Hoy</span>
+            <span className="dato-valor"><Soles valor={datos.totales.hoy} /></span>
+            <span className="dato-sub">
+              {datos.totales.pedidos_hoy} pedido(s)
+              {!datos.hoy_cerrado && datos.totales.pedidos_hoy > 0 && ' · provisional'}
+            </span>
+          </div>
+        </div>
+      )}
+      {datos && !datos.hoy_cerrado && datos.totales.pedidos_hoy > 0 && (
+        <p className="nota">
+          El monto de hoy es provisional: el delivery se reparte entre todos
+          los pedidos del día y puede bajar si entran más.
+        </p>
+      )}
       {!datos ? (
         !mensaje && <Esqueleto lineas={4} etiqueta="Cargando deudas" />
       ) : datos.comensales.length === 0 ? (
@@ -81,6 +111,11 @@ export default function TabDeudas() {
               </h3>
               <span className="deudor-total">S/{g.total.toFixed(2)}</span>
             </div>
+            {g.total_anterior > 0 && g.total_hoy > 0 && (
+              <p className="deudor-desglose">
+                Anterior S/{g.total_anterior.toFixed(2)} · Hoy S/{g.total_hoy.toFixed(2)}
+              </p>
+            )}
             <div className="tabla-envoltura">
               <table className="tabla">
                 <caption className="solo-lectura">Pedidos adeudados por {g.comensal}</caption>
@@ -95,7 +130,9 @@ export default function TabDeudas() {
                 <tbody>
                   {g.pedidos.map((p) => (
                     <tr key={p.id}>
-                      <td data-label="Fecha">{p.fecha}</td>
+                      <td data-label="Fecha">
+                        {p.es_hoy ? <span className="badge hoy">Hoy</span> : p.fecha}
+                      </td>
                       <td data-label="Pedido">
                         {p.entrada}
                         {p.fondo ? ` + ${p.fondo}` : ' (solo entrada)'}
@@ -109,7 +146,7 @@ export default function TabDeudas() {
                             ejecutar(
                               `pedido-${p.id}`,
                               () => api.cambiarEstadoPedido(p.id, 'pagado'),
-                              `Pedido del ${p.fecha} de ${g.comensal} marcado como pagado.`
+                              `Pedido ${p.es_hoy ? 'de hoy' : `del ${p.fecha}`} de ${g.comensal} marcado como pagado.`
                             )
                           }
                           disabled={Boolean(ocupado)}
@@ -124,14 +161,17 @@ export default function TabDeudas() {
               </table>
             </div>
             <div className="acciones acciones-deudor">
-              <button
-                className="secundario"
-                onClick={() => cambiarPermiso(g)}
-                disabled={Boolean(ocupado)}
-              >
-                {ocupado === `exc-${g.comensal_id}` && <Cargando />}
-                {g.excepcion_hoy ? 'Quitar permiso' : 'Permitir pedir'}
-              </button>
+              {/* El permiso solo tiene sentido si la deuda anterior lo bloquea. */}
+              {(g.total_anterior > 0 || g.excepcion_hoy) && (
+                <button
+                  className="secundario"
+                  onClick={() => cambiarPermiso(g)}
+                  disabled={Boolean(ocupado)}
+                >
+                  {ocupado === `exc-${g.comensal_id}` && <Cargando />}
+                  {g.excepcion_hoy ? 'Quitar permiso' : 'Permitir pedir'}
+                </button>
+              )}
               <button className="exito" onClick={() => cobrarTodo(g)} disabled={Boolean(ocupado)}>
                 {ocupado === `todo-${g.comensal_id}` ? <Cargando /> : <IconoCheck />}
                 Marcar todo pagado

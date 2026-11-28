@@ -59,6 +59,7 @@ export const api = {
   cambiarEstadoPedido: (id, estado) =>
     pedir(`/cobros/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
   deudas: () => pedir('/cobros/deudas'),
+  estadisticas: (dias = 30) => pedir(`/cobros/estadisticas?dias=${dias}`),
   otorgarExcepcion: (comensal_id) =>
     pedir('/cobros/excepciones', { method: 'POST', body: JSON.stringify({ comensal_id }) }),
   quitarExcepcion: (comensal_id) =>

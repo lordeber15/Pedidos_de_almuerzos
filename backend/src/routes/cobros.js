@@ -9,7 +9,9 @@ import {
   fechasExcepciones,
   pendientesSinExcepcion,
   permisoVigente,
+  sumarMontos,
 } from '../logic/deudas.js';
+import { resumirPedidosPorDia } from '../logic/estadisticas.js';
 import { hoy } from './pedidos.js';
 
 export const routerCobros = crearRouter();
@@ -111,19 +113,90 @@ routerCobros.get('/lista', requiereAdmin, async (req, res) => {
 });
 
 // GET /api/cobros/deudas  (admin)
-// Deudas de dias anteriores (cerrados o no) agrupadas por comensal, con el
-// total acumulado y si tiene una excepcion vigente para pedir.
+// Deuda actual por comensal: lo pendiente de dias anteriores (cerrados o
+// no, es lo que bloquea pedir) mas lo pendiente de hoy (`es_hoy`), con el
+// total acumulado y si tiene una excepcion vigente para pedir. El monto de
+// hoy es provisional mientras el dia siga abierto: el delivery se reparte
+// entre todos los pedidos del dia.
 routerCobros.get('/deudas', requiereAdmin, async (req, res) => {
   const fecha = hoy();
-  const [deudas, excepciones] = await Promise.all([
-    deudasPendientes(fecha),
+  const [deudas, excepciones, cierre] = await Promise.all([
+    deudasPendientes(fecha, null, { incluirHoy: true }),
     fechasExcepciones(fecha),
+    query('SELECT 1 FROM cierres_dia WHERE fecha = $1', [fecha]),
   ]);
   const comensales = agruparPorComensal(deudas).map((g) => ({
     ...g,
     excepcion_hoy: permisoVigente(excepciones.get(g.comensal_id) || [], g.pedidos, fecha),
   }));
-  return res.json({ fecha, comensales });
+  const anteriores = deudas.filter((d) => !d.es_hoy);
+  const deHoy = deudas.filter((d) => d.es_hoy);
+  return res.json({
+    fecha,
+    hoy_cerrado: Boolean(cierre.rows[0]),
+    totales: {
+      total: sumarMontos(deudas),
+      anterior: sumarMontos(anteriores),
+      hoy: sumarMontos(deHoy),
+      pedidos_anteriores: anteriores.length,
+      pedidos_hoy: deHoy.length,
+    },
+    comensales,
+  });
+});
+
+// GET /api/cobros/estadisticas?dias=30  (admin)
+// Quienes pidieron hoy (y quienes suelen pedir pero hoy no) y cuantos
+// pedidos entran por dia en el periodo, con el promedio diario.
+routerCobros.get('/estadisticas', requiereAdmin, async (req, res) => {
+  const fecha = hoy();
+  const dias = Math.min(90, Math.max(7, Number.parseInt(req.query.dias, 10) || 30));
+  const tz = process.env.TZ || 'America/Lima';
+
+  const [pedidosHoy, porDia, sinPedir] = await Promise.all([
+    query(
+      `SELECT p.id, p.comensal_id, c.nombre AS comensal, p.entrada, p.fondo, p.estado,
+              to_char(p.creado_en AT TIME ZONE $2, 'HH24:MI') AS hora
+       FROM pedidos p
+       JOIN comensales c ON c.id = p.comensal_id
+       WHERE p.fecha = $1
+       ORDER BY p.creado_en, p.id`,
+      [fecha, tz]
+    ),
+    query(
+      `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, COUNT(*)::int AS cantidad
+       FROM pedidos
+       WHERE fecha > $1::date - $2::int AND fecha <= $1::date
+       GROUP BY fecha
+       ORDER BY fecha`,
+      [fecha, dias]
+    ),
+    query(
+      `SELECT c.id AS comensal_id, c.nombre AS comensal,
+              to_char(MAX(p.fecha), 'YYYY-MM-DD') AS ultimo_pedido,
+              COUNT(*)::int AS pedidos_periodo
+       FROM pedidos p
+       JOIN comensales c ON c.id = p.comensal_id
+       WHERE p.fecha > $1::date - $2::int AND p.fecha < $1::date
+         AND NOT EXISTS (
+           SELECT 1 FROM pedidos h WHERE h.comensal_id = c.id AND h.fecha = $1
+         )
+       GROUP BY c.id, c.nombre
+       ORDER BY COUNT(*) DESC, c.nombre`,
+      [fecha, dias]
+    ),
+  ]);
+
+  return res.json({
+    fecha,
+    dias,
+    hoy: {
+      cantidad: pedidosHoy.rows.length,
+      pedidos: pedidosHoy.rows,
+      sin_pedir: sinPedir.rows,
+    },
+    ...resumirPedidosPorDia(porDia.rows, fecha),
+  });
 });
 
 // POST /api/cobros/excepciones  { comensal_id }  (admin)

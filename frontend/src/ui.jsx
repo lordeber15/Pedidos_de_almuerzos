@@ -106,6 +106,15 @@ export const IconoMonedas = ({ tam = 18 }) => (
   </Svg>
 );
 
+export const IconoGrafico = ({ tam = 18 }) => (
+  <Svg tam={tam}>
+    <line x1="4" y1="20" x2="20" y2="20" />
+    <rect x="5.5" y="11" width="3" height="6" rx="0.5" />
+    <rect x="10.5" y="6" width="3" height="11" rx="0.5" />
+    <rect x="15.5" y="13" width="3" height="4" rx="0.5" />
+  </Svg>
+);
+
 export const IconoSalir = ({ tam = 18 }) => (
   <Svg tam={tam}>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
