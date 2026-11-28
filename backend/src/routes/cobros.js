@@ -12,6 +12,7 @@ import {
   sumarMontos,
 } from '../logic/deudas.js';
 import { resumirPedidosPorDia } from '../logic/estadisticas.js';
+import { deliveryDe, deliveryPorFecha } from '../logic/precioDelivery.js';
 import { hoy } from './pedidos.js';
 
 export const routerCobros = crearRouter();
@@ -52,7 +53,9 @@ routerCobros.get('/dia', requiereAdmin, async (req, res) => {
     [fecha]
   );
   const cierre = cierres[0] || null;
-  const deliveryTotal = Number(process.env.DELIVERY_TOTAL || 5);
+  // Cada dia se calcula con el delivery que tenia vigente en su fecha.
+  const deliveryDelDia = await deliveryPorFecha();
+  const deliveryTotal = deliveryDelDia(fecha);
 
   // Dias anteriores a hoy que quedaron sin cerrar: conservan sus pedidos en
   // la vista (aunque ya esten pagados) hasta que el administrador los cierre.
@@ -68,12 +71,13 @@ routerCobros.get('/dia', requiereAdmin, async (req, res) => {
   const diasPendientes = [];
   for (const fila of fechasPendientes) {
     const pedidosDia = await pedidosDeFecha(fila.fecha);
-    const resumen = resumir(pedidosDia, deliveryTotal);
+    const deliveryDia = deliveryDelDia(fila.fecha);
+    const resumen = resumir(pedidosDia, deliveryDia);
     diasPendientes.push({
       fecha: fila.fecha,
       pedidos: resumen.pedidos,
       por_comensal: resumen.porComensal,
-      delivery_total: deliveryTotal,
+      delivery_total: deliveryDia,
       totales: resumen.totales,
     });
   }
@@ -304,7 +308,7 @@ routerCobros.post('/cerrar', requiereAdmin, async (req, res) => {
     return res.status(409).json({ error: 'No hay pedidos para cerrar el día.' });
   }
 
-  const deliveryTotal = Number(process.env.DELIVERY_TOTAL || 5);
+  const deliveryTotal = await deliveryDe(fechaCierre);
   const { totales } = resumir(pedidos, deliveryTotal);
 
   const bloqueantes = pendientesSinExcepcion(pedidos);

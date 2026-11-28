@@ -1,5 +1,5 @@
 // Reparto del delivery del dia.
-// El monto total de delivery (DELIVERY_TOTAL, 5.00 por defecto) se divide
+// El monto total de delivery del dia (configurable, ver precioDelivery.js) se divide
 // entre TODOS los pedidos del dia. Cada cuenta recibe su parte redondeada
 // HACIA ARRIBA (maximo) a 2 decimales: 15.8333333 -> 15.84.
 

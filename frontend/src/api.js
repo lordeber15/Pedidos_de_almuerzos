@@ -49,6 +49,9 @@ export const api = {
   obtenerPrecios: () => pedir('/precios'),
   guardarPrecios: (precios) =>
     pedir('/precios', { method: 'PUT', body: JSON.stringify(precios) }),
+  obtenerDelivery: () => pedir('/precios/delivery'),
+  guardarDelivery: (monto) =>
+    pedir('/precios/delivery', { method: 'PUT', body: JSON.stringify({ monto }) }),
   cobrosDelDia: () => pedir('/cobros/dia'),
   listaPedidos: () => pedir('/cobros/lista'),
   cerrarDia: (fecha) =>

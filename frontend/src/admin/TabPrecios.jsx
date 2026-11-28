@@ -12,7 +12,7 @@ const ETIQUETAS_PRECIO = {
 const preciosAObjeto = (filas) =>
   Object.fromEntries(filas.map((f) => [f.tipo, Number(f.monto)]));
 
-export default function TabPrecios() {
+function PreciosGenerales() {
   const notificar = useToast();
   const [precios, setPrecios] = useState(null);
   // Últimos precios guardados, para detectar cambios sin guardar.
@@ -111,5 +111,141 @@ export default function TabPrecios() {
         </div>
       </form>
     </section>
+  );
+}
+
+// "27/11/2026" a partir de "2026-11-27".
+const fechaCorta = (f) => f.split('-').reverse().join('/');
+
+// Precio total del delivery del día (se reparte entre todos los pedidos).
+// Un cambio rige desde hoy (o desde mañana si hoy ya se cerró); los días
+// anteriores conservan el delivery que tenían.
+function PrecioDelivery() {
+  const notificar = useToast();
+  const [estado, setEstado] = useState(null);
+  const [monto, setMonto] = useState('');
+  const [mensaje, setMensaje] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+
+  function aplicar(datos) {
+    setEstado(datos);
+    setMonto(String(datos.monto_proximo));
+  }
+
+  useEffect(() => {
+    api
+      .obtenerDelivery()
+      .then(aplicar)
+      .catch((e) => setMensaje({ tipo: 'error', texto: e.message }));
+  }, []);
+
+  async function guardar(e) {
+    e.preventDefault();
+    setMensaje(null);
+    setEnviando(true);
+    try {
+      const datos = await api.guardarDelivery(monto);
+      aplicar(datos);
+      notificar(
+        datos.hoy_cerrado
+          ? `Delivery de S/${Number(monto).toFixed(2)} desde mañana.`
+          : `Delivery de S/${Number(monto).toFixed(2)} desde hoy.`
+      );
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (!estado) {
+    return (
+      <section className="tarjeta">
+        <Aviso mensaje={mensaje} />
+        {!mensaje && <Esqueleto lineas={3} etiqueta="Cargando delivery" />}
+      </section>
+    );
+  }
+
+  const conCambios = monto !== '' && Number(monto) !== estado.monto_proximo;
+  const historial = estado.historial.filter((h) => h.vigente_desde > '2000-01-01');
+
+  return (
+    <section className="tarjeta">
+      <h2>Delivery (S/)</h2>
+      <p className="nota">
+        Monto total del delivery de cada día; se reparte entre todos los
+        pedidos de ese día. Un cambio rige{' '}
+        {estado.hoy_cerrado ? 'desde mañana, porque hoy ya se cerró' : 'desde hoy'}; los
+        días anteriores conservan el delivery que tenían.
+      </p>
+      <form onSubmit={guardar}>
+        <div className="grid-precios">
+          <label className={`campo-precio ${conCambios ? 'cambiado' : ''}`}>
+            <span>
+              Delivery total del día
+              {estado.monto_hoy !== estado.monto_proximo &&
+                ` (hoy S/${estado.monto_hoy.toFixed(2)})`}
+            </span>
+            <div className="input-moneda">
+              <span className="prefijo" aria-hidden="true">S/</span>
+              <input
+                type="number"
+                step="0.10"
+                min="0"
+                inputMode="decimal"
+                aria-label="Delivery total del día en soles"
+                value={monto}
+                onChange={(e) => setMonto(e.target.value)}
+              />
+            </div>
+          </label>
+        </div>
+        <Aviso mensaje={mensaje} />
+        <div className="fila-acciones">
+          <button type="submit" disabled={!conCambios || enviando}>
+            {enviando && <Cargando />}
+            Guardar delivery
+          </button>
+          {conCambios && (
+            <span className="cambios-pendientes" role="status">
+              Rige desde {estado.hoy_cerrado ? 'mañana' : 'hoy'}
+            </span>
+          )}
+        </div>
+      </form>
+      {historial.length > 0 && (
+        <details className="grafico-tabla">
+          <summary>Historial de cambios</summary>
+          <div className="tabla-envoltura">
+            <table className="tabla">
+              <thead>
+                <tr>
+                  <th scope="col">Desde</th>
+                  <th scope="col" className="num">Delivery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historial.map((h) => (
+                  <tr key={h.vigente_desde}>
+                    <td data-label="Desde">{fechaCorta(h.vigente_desde)}</td>
+                    <td className="num" data-label="Delivery">S/{h.monto.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export default function TabPrecios() {
+  return (
+    <>
+      <PreciosGenerales />
+      <PrecioDelivery />
+    </>
   );
 }

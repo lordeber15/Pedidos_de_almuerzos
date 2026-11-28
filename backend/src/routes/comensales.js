@@ -4,6 +4,7 @@ import { query } from '../db/pool.js';
 import { pinLookup } from '../logic/pin.js';
 import { pedidoConMonto } from '../logic/totales.js';
 import { estadoCierre } from '../logic/cierre.js';
+import { deliveryDe } from '../logic/precioDelivery.js';
 import { deudasPendientes, resumenDeuda, tieneExcepcion } from '../logic/deudas.js';
 import { hoy } from './pedidos.js';
 import { limitarIntentos, limitadorPin, marcarFallo } from '../logic/intentos.js';
@@ -97,7 +98,7 @@ routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req,
           )
         ).rows
       : [];
-    const deliveryTotal = Number(process.env.DELIVERY_TOTAL || 5);
+    const deliveryTotal = await deliveryDe(fecha);
     pedido = pedidoConMonto(pedido, pedidosDia, deliveryTotal, cierre.cerrado);
   }
 

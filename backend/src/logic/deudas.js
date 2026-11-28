@@ -9,14 +9,13 @@
 
 import { query } from '../db/pool.js';
 import { resumir } from './totales.js';
+import { deliveryPorFecha } from './precioDelivery.js';
 
-function deliveryTotal() {
-  return Number(process.env.DELIVERY_TOTAL || 5);
-}
 
 // Nucleo puro: a partir de TODOS los pedidos de los dias involucrados (el
 // reparto del delivery depende del dia completo) devuelve las deudas de
-// fechas anteriores a `hoy`, opcionalmente de un solo comensal. Con
+// fechas anteriores a `hoy`, opcionalmente de un solo comensal. `delivery`
+// es un monto fijo o una funcion fecha -> monto (cada dia con su precio). Con
 // `incluirHoy` tambien devuelve lo pendiente de hoy (marcado `es_hoy`): no
 // bloquea al comensal, pero el administrador lo ve como deuda actual.
 export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null, incluirHoy = false } = {}) {
@@ -29,7 +28,8 @@ export function calcularDeudas(pedidos, delivery, { hoy, comensalId = null, incl
   const deudas = [];
   for (const [fecha, lista] of [...porFecha].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (hoy && (incluirHoy ? fecha > hoy : fecha >= hoy)) continue;
-    for (const p of resumir(lista, delivery).pedidos) {
+    const montoDelivery = typeof delivery === 'function' ? delivery(fecha) : delivery;
+    for (const p of resumir(lista, montoDelivery).pedidos) {
       if (p.estado !== 'pendiente') continue;
       if (comensalId !== null && Number(p.comensal_id) !== Number(comensalId)) continue;
       deudas.push({
@@ -128,7 +128,7 @@ export async function deudasPendientes(hoy, comensalId = null, { incluirHoy = fa
      ORDER BY p.fecha, p.id`,
     [hoy, comensalId, incluirHoy]
   );
-  return calcularDeudas(rows, deliveryTotal(), { hoy, comensalId, incluirHoy });
+  return calcularDeudas(rows, await deliveryPorFecha(), { hoy, comensalId, incluirHoy });
 }
 
 // Nucleo puro: hay una excepcion vigente? Vale la otorgada entre la deuda
