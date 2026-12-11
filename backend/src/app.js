@@ -7,6 +7,7 @@ import { routerPrecios } from './routes/precios.js';
 import { routerPedidos } from './routes/pedidos.js';
 import { routerCobros } from './routes/cobros.js';
 import { routerAdmin } from './routes/admin.js';
+import { routerPago } from './routes/pago.js';
 
 // Codigos de error que indican que la base de datos no esta disponible
 // (conexion rechazada/cortada, DNS, timeout, Postgres reiniciando).
@@ -34,6 +35,7 @@ export function crearApp() {
   app.use('/api/pedidos', routerPedidos);
   app.use('/api/cobros', routerCobros);
   app.use('/api/admin', routerAdmin);
+  app.use('/api/pago', routerPago);
 
   // Ruta inexistente: JSON en vez del HTML por defecto de Express
   app.use((req, res) => {

@@ -2265,3 +2265,86 @@ button.comensal-banner-cambiar {
 @media (prefers-reduced-motion: reduce) {
   .grafico-barra { animation: none; }
 }
+
+/* --------------------------------------------------------------------------
+   Pago con QR (Yape): botón del comensal, diálogo y carga en el panel
+   -------------------------------------------------------------------------- */
+
+button.boton-pagar {
+  margin: var(--sp-3) 0;
+  background: #742284; /* morado Yape */
+  color: #fff;
+}
+
+@media (hover: hover) {
+  button.boton-pagar:hover:not(:disabled) {
+    background: #5e1b6b;
+  }
+}
+
+.pago-caja {
+  text-align: center;
+}
+
+.pago-monto {
+  font-size: var(--fs-body);
+  margin-bottom: var(--sp-3);
+}
+
+.pago-monto strong {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+
+.pago-detalle {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.pago-qr {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  max-height: 60vh;
+  object-fit: contain;
+  margin: var(--sp-3) auto;
+  border-radius: var(--radius);
+}
+
+.pago-qr-admin {
+  max-width: 220px;
+  margin: 0 0 var(--sp-4);
+  border: 1px solid var(--border);
+}
+
+/* Label que actúa como botón para elegir el archivo */
+.boton-archivo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0.7rem 1.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: background-color var(--transition);
+}
+
+.boton-archivo:hover {
+  background: var(--primary-dark);
+}
+
+.boton-archivo:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.boton-archivo.deshabilitado {
+  background: var(--disabled-bg);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}

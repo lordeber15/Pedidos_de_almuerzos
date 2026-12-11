@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 async function pedir(ruta, opciones = {}) {
   const token = localStorage.getItem('token_admin');
@@ -49,6 +49,11 @@ export const api = {
   obtenerPrecios: () => pedir('/precios'),
   guardarPrecios: (precios) =>
     pedir('/precios', { method: 'PUT', body: JSON.stringify(precios) }),
+  infoPago: () => pedir('/pago'),
+  urlQrPago: (version) => `${API_URL}/pago/qr?v=${encodeURIComponent(version)}`,
+  guardarQrPago: (imagen) =>
+    pedir('/pago/qr', { method: 'PUT', body: JSON.stringify({ imagen }) }),
+  quitarQrPago: () => pedir('/pago/qr', { method: 'DELETE' }),
   obtenerDelivery: () => pedir('/precios/delivery'),
   guardarDelivery: (monto) =>
     pedir('/precios/delivery', { method: 'PUT', body: JSON.stringify({ monto }) }),

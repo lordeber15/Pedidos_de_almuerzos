@@ -1,4 +1,5 @@
 import { CheckAnimado } from '../ui.jsx';
+import BotonPagar from './BotonPagar.jsx';
 
 /* Pedido ya registrado hoy: ticket, estado de pago o monto a pagar y la
    nota de "un solo menú por día". */
@@ -57,6 +58,8 @@ export default function PedidoDelDia({ pedidoHoy, recienRegistrado, nombreComens
           </span>
         </div>
       )}
+
+      {pedidoHoy.estado !== 'pagado' && <BotonPagar monto={pedidoHoy.monto ?? null} />}
 
       <p className="nota">
         Cada persona puede pedir un solo menú al día. Si necesitas
