@@ -50,8 +50,14 @@ export const api = {
   guardarPrecios: (precios) =>
     pedir('/precios', { method: 'PUT', body: JSON.stringify(precios) }),
   claveNotificaciones: () => pedir('/notificaciones/clave'),
-  suscribirNotificaciones: (suscripcion) =>
-    pedir('/notificaciones/suscribir', { method: 'POST', body: JSON.stringify(suscripcion) }),
+  suscribirNotificaciones: (suscripcion, token) =>
+    pedir('/notificaciones/suscribir', {
+      method: 'POST',
+      body: JSON.stringify({ suscripcion, token }),
+    }),
+  vincularNotificaciones: (endpoint, token) =>
+    pedir('/notificaciones/vincular', { method: 'POST', body: JSON.stringify({ endpoint, token }) }),
+  notificarCobro: () => pedir('/cobros/notificar-cobro', { method: 'POST' }),
   desuscribirNotificaciones: (endpoint) =>
     pedir('/notificaciones/desuscribir', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   infoPago: () => pedir('/pago'),

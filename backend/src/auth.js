@@ -6,6 +6,22 @@ export function firmarToken(payload) {
   return jwt.sign(payload, SECRET(), { expiresIn: '12h' });
 }
 
+// Token del comensal, emitido al verificar su PIN. Solo sirve para ligar
+// su dispositivo a los avisos personales; nunca da acceso de administrador.
+export function firmarTokenComensal(comensalId) {
+  return jwt.sign({ rol: 'comensal', id: Number(comensalId) }, SECRET(), { expiresIn: '90d' });
+}
+
+// Id del comensal del token, o null si no es valido.
+export function comensalDelToken(token) {
+  try {
+    const datos = jwt.verify(String(token || ''), SECRET());
+    return datos.rol === 'comensal' && Number.isInteger(datos.id) ? datos.id : null;
+  } catch {
+    return null;
+  }
+}
+
 // Protege las rutas de administracion: exige un JWT valido.
 export function requiereAdmin(req, res, next) {
   const header = req.headers.authorization || '';
@@ -15,6 +31,10 @@ export function requiereAdmin(req, res, next) {
   }
   try {
     const datos = jwt.verify(token, SECRET());
+    // Cualquier otro token firmado (p. ej. el de un comensal) no es admin.
+    if (datos.rol !== 'admin') {
+      return res.status(401).json({ error: 'Se requiere autenticacion de administrador.' });
+    }
     req.admin = datos;
     return next();
   } catch {

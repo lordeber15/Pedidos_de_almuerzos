@@ -44,6 +44,7 @@ routerMenu.post('/publicar', requiereAdmin, async (req, res) => {
         titulo: '¡Ya salió el menú del día!',
         cuerpo: 'Entra y haz tu pedido antes del cierre.',
         url: '/',
+        tag: 'menu-del-dia',
       });
     }
     return res.status(201).json({

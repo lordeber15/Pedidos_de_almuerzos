@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Aviso, DialogoConfirmar, Esqueleto, useToast } from '../ui.jsx';
+import { Aviso, Cargando, DialogoConfirmar, Esqueleto, IconoCloche, useToast } from '../ui.jsx';
 import BloqueCobros from './BloqueCobros.jsx';
 import Vacio from './Vacio.jsx';
 
@@ -35,6 +35,10 @@ export default function TabCobros() {
   const [guardando, setGuardando] = useState(() => new Set());
   // Fecha del día a cerrar mientras el diálogo de confirmación está abierto.
   const [porCerrar, setPorCerrar] = useState(null);
+  const [confirmarAviso, setConfirmarAviso] = useState(false);
+  const [avisando, setAvisando] = useState(false);
+  // Resultado del último aviso de cobro (a quiénes no les llegó).
+  const [resultadoAviso, setResultadoAviso] = useState(null);
 
   async function recargar() {
     try {
@@ -100,6 +104,23 @@ export default function TabCobros() {
     }
   }
 
+  // Aviso personal "toca pagar" a cada comensal que debe, con su monto.
+  async function avisarCobro() {
+    setConfirmarAviso(false);
+    setMensaje(null);
+    setResultadoAviso(null);
+    setAvisando(true);
+    try {
+      const r = await api.notificarCobro();
+      setResultadoAviso(r);
+      notificar(`Aviso de cobro enviado a ${r.avisados} de ${r.deudores} comensal(es).`);
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message });
+    } finally {
+      setAvisando(false);
+    }
+  }
+
   const diaPorCerrar =
     porCerrar &&
     (porCerrar === datos?.fecha ? datos : datos?.dias_pendientes.find((d) => d.fecha === porCerrar));
@@ -108,6 +129,25 @@ export default function TabCobros() {
     <section className="tarjeta">
       <h2>Cobros del día</h2>
       <Aviso mensaje={mensaje} />
+      {datos && (
+        <div className="aviso-cobro">
+          <button
+            type="button"
+            className="secundario"
+            onClick={() => setConfirmarAviso(true)}
+            disabled={avisando}
+          >
+            {avisando ? <Cargando /> : <IconoCloche tam={18} />}
+            Avisar que toca pagar
+          </button>
+          {resultadoAviso && resultadoAviso.sin_avisos.length > 0 && (
+            <p className="nota">
+              Sin avisos activados (cóbrales en persona):{' '}
+              <strong>{resultadoAviso.sin_avisos.join(', ')}</strong>
+            </p>
+          )}
+        </div>
+      )}
       {!datos ? (
         !mensaje && <Esqueleto lineas={5} etiqueta="Cargando cobros" />
       ) : datos.pedidos.length === 0 && datos.dias_pendientes.length === 0 ? (
@@ -150,6 +190,25 @@ export default function TabCobros() {
           )}
         </>
       )}
+
+      <DialogoConfirmar
+        abierto={confirmarAviso}
+        titulo="¿Avisar que toca pagar?"
+        textoConfirmar="Sí, enviar aviso"
+        onConfirmar={avisarCobro}
+        onCancelar={() => setConfirmarAviso(false)}
+      >
+        <p>
+          Cada comensal que debe recibirá en su teléfono un aviso con su monto
+          (lo de hoy y lo de días anteriores) y el acceso para pagar con Yape.
+        </p>
+        {datos && !datos.pedidos_cerrados && (
+          <p>
+            <strong>Los pedidos de hoy siguen abiertos:</strong> el monto puede
+            bajar si entran más pedidos (el delivery se reparte entre todos).
+          </p>
+        )}
+      </DialogoConfirmar>
 
       <DialogoConfirmar
         abierto={Boolean(porCerrar)}

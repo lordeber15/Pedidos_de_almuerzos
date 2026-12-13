@@ -2395,3 +2395,16 @@ button.avisos-boton.activo {
 .avisos .avisos-nota {
   margin: var(--sp-2) 0 0;
 }
+
+/* Cobros: botón "Avisar que toca pagar" */
+.aviso-cobro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+
+.aviso-cobro .nota {
+  margin: 0;
+}

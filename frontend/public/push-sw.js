@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
       body: datos.cuerpo || '',
       icon: '/pwa-192x192.png',
       badge: '/pwa-64x64.png',
-      tag: 'menu-del-dia',
+      tag: datos.tag || 'almuerzo',
       renotify: true,
       data: { url: datos.url || '/' },
     })

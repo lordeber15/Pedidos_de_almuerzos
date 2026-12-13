@@ -8,6 +8,7 @@ import { deliveryDe } from '../logic/precioDelivery.js';
 import { deudasPendientes, resumenDeuda, tieneExcepcion } from '../logic/deudas.js';
 import { hoy } from './pedidos.js';
 import { limitarIntentos, limitadorPin, marcarFallo } from '../logic/intentos.js';
+import { firmarTokenComensal } from '../auth.js';
 
 export const routerComensales = crearRouter();
 
@@ -32,7 +33,11 @@ routerComensales.post('/registro', limitarIntentos(limitadorPin), async (req, re
       'INSERT INTO comensales (nombre, pin_hash, pin_lookup) VALUES ($1, $2, $3) RETURNING id, nombre',
       [String(nombre).trim(), hash, lookup]
     );
-    return res.status(201).json({ id: rows[0].id, nombre: rows[0].nombre });
+    return res.status(201).json({
+      id: rows[0].id,
+      nombre: rows[0].nombre,
+      token_avisos: firmarTokenComensal(rows[0].id),
+    });
   } catch (err) {
     // Unicidad de PIN garantizada por el indice unico sobre pin_lookup
     if (err.code === '23505') {
@@ -113,5 +118,7 @@ routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req,
     pedido_hoy: pedido,
     deuda_pendiente: resumenDeuda(deudas),
     excepcion_hoy: excepcionHoy,
+    // Para ligar este dispositivo a sus avisos personales (cobro).
+    token_avisos: firmarTokenComensal(fila.id),
   });
 });

@@ -28,3 +28,36 @@ test('rechaza claves ausentes o con caracteres raros', () => {
     /inválida/
   );
 });
+
+import { mensajeCobro } from '../src/logic/notificaciones.js';
+import { comensalDelToken, firmarToken, firmarTokenComensal, requiereAdmin } from '../src/auth.js';
+
+test('mensaje de cobro: hoy, deuda anterior o ambos', () => {
+  assert.match(mensajeCobro({ total: 17.5, total_hoy: 17.5, total_anterior: 0 }).cuerpo, /^Tu almuerzo de hoy: S\/17\.50\./);
+  assert.match(mensajeCobro({ total: 9.67, total_hoy: 0, total_anterior: 9.67 }).cuerpo, /^Tienes una deuda de S\/9\.67\./);
+  assert.match(
+    mensajeCobro({ total: 27.17, total_hoy: 17.5, total_anterior: 9.67 }).cuerpo,
+    /^Debes S\/27\.17: hoy S\/17\.50 \+ S\/9\.67 de días anteriores\./
+  );
+});
+
+test('token de comensal: identifica al comensal y no sirve como admin', () => {
+  const token = firmarTokenComensal(7);
+  assert.equal(comensalDelToken(token), 7);
+  assert.equal(comensalDelToken('basura'), null);
+  assert.equal(comensalDelToken(firmarToken({ rol: 'admin', usuario: 'admin' })), null);
+
+  let estado = null;
+  const res = { status: (s) => ((estado = s), { json: () => {} }) };
+  let paso = false;
+  requiereAdmin({ headers: { authorization: `Bearer ${token}` } }, res, () => (paso = true));
+  assert.equal(paso, false);
+  assert.equal(estado, 401);
+
+  requiereAdmin(
+    { headers: { authorization: `Bearer ${firmarToken({ rol: 'admin', usuario: 'admin' })}` } },
+    res,
+    () => (paso = true)
+  );
+  assert.equal(paso, true);
+});

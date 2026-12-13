@@ -22,8 +22,10 @@ function claveABytes(base64) {
 }
 
 /* "Avisarme cuando salga el menú": suscribe este dispositivo a las
-   notificaciones push. Un toque más las desactiva. */
-export default function BotonAvisos() {
+   notificaciones push. Un toque más las desactiva. Con `tokenAvisos` (lo
+   entrega el backend al verificar el PIN) el dispositivo queda ligado al
+   comensal, para avisarle personalmente cuando toca pagar. */
+export default function BotonAvisos({ tokenAvisos = null }) {
   // 'cargando' | 'no-soportado' | 'instalar' | 'bloqueado' | 'inactivo' | 'activo'
   const [estado, setEstado] = useState('cargando');
   const [ocupado, setOcupado] = useState(false);
@@ -39,6 +41,23 @@ export default function BotonAvisos() {
       .catch(() => setEstado('inactivo'));
     return undefined;
   }, []);
+
+  // Comensal identificado en un dispositivo ya suscrito: se liga a él.
+  // Si el servidor ya no tiene la suscripción, se vuelve a registrar.
+  useEffect(() => {
+    if (estado !== 'activo' || !tokenAvisos) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then(async (s) => {
+        if (!s) return;
+        try {
+          await api.vincularNotificaciones(s.endpoint, tokenAvisos);
+        } catch (err) {
+          if (err.status === 404) await api.suscribirNotificaciones(s.toJSON(), tokenAvisos);
+        }
+      })
+      .catch(() => {});
+  }, [estado, tokenAvisos]);
 
   async function activar() {
     setOcupado(true);
@@ -57,7 +76,7 @@ export default function BotonAvisos() {
           userVisibleOnly: true,
           applicationServerKey: claveABytes(clave),
         }));
-      await api.suscribirNotificaciones(suscripcion.toJSON());
+      await api.suscribirNotificaciones(suscripcion.toJSON(), tokenAvisos);
       setEstado('activo');
     } catch {
       setError('No se pudieron activar los avisos. Intenta de nuevo.');

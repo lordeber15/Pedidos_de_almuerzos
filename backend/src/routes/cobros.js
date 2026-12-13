@@ -13,6 +13,8 @@ import {
 } from '../logic/deudas.js';
 import { resumirPedidosPorDia } from '../logic/estadisticas.js';
 import { deliveryDe, deliveryPorFecha } from '../logic/precioDelivery.js';
+import { mensajeCobro, notificarComensales } from '../logic/notificaciones.js';
+import { estadoCierre } from '../logic/cierre.js';
 import { hoy } from './pedidos.js';
 
 export const routerCobros = crearRouter();
@@ -84,8 +86,13 @@ routerCobros.get('/dia', requiereAdmin, async (req, res) => {
 
   const { pedidos: resultado, porComensal, totales } = resumir(pedidos, deliveryTotal);
 
+  // Pedidos cerrados por cierre manual o por la hora de corte: el monto
+  // de cada uno ya es definitivo (sirve para avisar que toca pagar).
+  const { cerrado: pedidosCerrados } = await estadoCierre(fecha);
+
   return res.json({
     fecha,
+    pedidos_cerrados: pedidosCerrados,
     delivery_total: pedidos.length ? deliveryTotal : 0,
     por_comensal: porComensal,
     cerrado: !!cierre,
@@ -146,6 +153,34 @@ routerCobros.get('/deudas', requiereAdmin, async (req, res) => {
       pedidos_hoy: deHoy.length,
     },
     comensales,
+  });
+});
+
+// POST /api/cobros/notificar-cobro  (admin)
+// Aviso personal "toca pagar" a cada comensal que debe (lo de hoy y lo de
+// dias anteriores), con su monto, en los dispositivos ligados a su PIN.
+// Devuelve a quienes no se pudo avisar para cobrarles en persona.
+routerCobros.post('/notificar-cobro', requiereAdmin, async (req, res) => {
+  const fecha = hoy();
+  const deudores = agruparPorComensal(
+    await deudasPendientes(fecha, null, { incluirHoy: true })
+  ).filter((g) => g.total > 0);
+
+  if (!deudores.length) {
+    return res.status(409).json({ error: 'Nadie tiene pagos pendientes.' });
+  }
+
+  const mensajes = new Map(deudores.map((g) => [g.comensal_id, mensajeCobro(g)]));
+  const envio = await notificarComensales(mensajes, 'cobro');
+
+  return res.json({
+    deudores: deudores.length,
+    avisados: deudores.filter((g) => envio.con_dispositivo.has(g.comensal_id)).length,
+    dispositivos: envio.dispositivos,
+    entregados: envio.entregados,
+    sin_avisos: deudores
+      .filter((g) => !envio.con_dispositivo.has(g.comensal_id))
+      .map((g) => g.comensal),
   });
 });
 

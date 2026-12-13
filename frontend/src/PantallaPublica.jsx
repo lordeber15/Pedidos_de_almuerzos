@@ -237,7 +237,7 @@ export default function PantallaPublica() {
   return (
     <div className="contenedor">
       <Marca />
-      <BotonAvisos />
+      <BotonAvisos tokenAvisos={comensal?.token_avisos} />
 
       {error && (
         <div className="aviso" role="alert">

@@ -62,7 +62,9 @@ export function validarSuscripcion(s) {
   return { endpoint: String(endpoint), p256dh, auth };
 }
 
-export async function guardarSuscripcion(suscripcion) {
+// `comensalId` (opcional) liga el dispositivo al comensal; null lo deja
+// como estaba.
+export async function guardarSuscripcion(suscripcion, comensalId = null) {
   const { endpoint, p256dh, auth } = validarSuscripcion(suscripcion);
   const { rows } = await query('SELECT COUNT(*)::int AS total FROM push_suscripciones');
   if (rows[0].total >= MAX_SUSCRIPCIONES) {
@@ -70,45 +72,103 @@ export async function guardarSuscripcion(suscripcion) {
     if (!rowCount) throw new Error('No se pueden registrar más dispositivos.');
   }
   await query(
-    `INSERT INTO push_suscripciones (endpoint, p256dh, auth) VALUES ($1, $2, $3)
-     ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`,
-    [endpoint, p256dh, auth]
+    `INSERT INTO push_suscripciones (endpoint, p256dh, auth, comensal_id) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (endpoint) DO UPDATE
+       SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
+           comensal_id = COALESCE(EXCLUDED.comensal_id, push_suscripciones.comensal_id)`,
+    [endpoint, p256dh, auth, comensalId]
   );
+}
+
+// Liga un dispositivo ya suscrito al comensal (el ultimo que se
+// identifico en el). Devuelve false si el dispositivo no esta suscrito.
+export async function vincularSuscripcion(endpoint, comensalId) {
+  const { rowCount } = await query(
+    'UPDATE push_suscripciones SET comensal_id = $2 WHERE endpoint = $1',
+    [String(endpoint || ''), comensalId]
+  );
+  return rowCount > 0;
 }
 
 export async function borrarSuscripcion(endpoint) {
   await query('DELETE FROM push_suscripciones WHERE endpoint = $1', [String(endpoint || '')]);
 }
 
-// Envia el aviso a todos los dispositivos. Borra las suscripciones que el
-// servicio push da por vencidas (404/410). Nunca lanza: solo registra.
+// Envia a cada fila { endpoint, p256dh, auth, mensaje }. Borra las
+// suscripciones que el servicio push da por vencidas (404/410) y devuelve
+// cuantas se entregaron.
+async function enviar(filas, topic) {
+  await clavesVapid();
+  let enviados = 0;
+  await Promise.all(
+    filas.map(async (r) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
+          JSON.stringify(r.mensaje),
+          // Un aviso del dia pierde sentido tras unas horas.
+          { TTL: 6 * 60 * 60, urgency: 'high', topic, timeout: 10000 }
+        );
+        enviados += 1;
+      } catch (err) {
+        if (err instanceof webpush.WebPushError && [404, 410].includes(err.statusCode)) {
+          await borrarSuscripcion(r.endpoint);
+        } else {
+          console.error('[push] fallo al enviar:', err.statusCode || err.message);
+        }
+      }
+    })
+  );
+  console.log(`[push] ${topic}: ${enviados} de ${filas.length} dispositivo(s)`);
+  return enviados;
+}
+
+// Aviso a todos los dispositivos. Nunca lanza: solo registra.
 export async function notificarATodos(mensaje) {
   try {
-    await clavesVapid();
     const { rows } = await query('SELECT endpoint, p256dh, auth FROM push_suscripciones');
-    const carga = JSON.stringify(mensaje);
-    let enviados = 0;
-    await Promise.all(
-      rows.map(async (r) => {
-        try {
-          await webpush.sendNotification(
-            { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
-            carga,
-            // El aviso del menu pierde sentido tras unas horas.
-            { TTL: 6 * 60 * 60, urgency: 'high', topic: 'menu-del-dia', timeout: 10000 }
-          );
-          enviados += 1;
-        } catch (err) {
-          if (err instanceof webpush.WebPushError && [404, 410].includes(err.statusCode)) {
-            await borrarSuscripcion(r.endpoint);
-          } else {
-            console.error('[push] fallo al enviar:', err.statusCode || err.message);
-          }
-        }
-      })
-    );
-    console.log(`[push] aviso enviado a ${enviados} de ${rows.length} dispositivo(s)`);
+    await enviar(rows.map((r) => ({ ...r, mensaje })), 'menu-del-dia');
   } catch (err) {
     console.error('[push] no se pudo notificar:', err);
   }
+}
+
+// Aviso personal: `mensajes` es un Map comensal_id -> mensaje. Devuelve
+// { dispositivos, entregados, con_dispositivo: Set de comensal_id }.
+export async function notificarComensales(mensajes, topic) {
+  const ids = [...mensajes.keys()];
+  if (!ids.length) return { dispositivos: 0, entregados: 0, con_dispositivo: new Set() };
+  const { rows } = await query(
+    `SELECT endpoint, p256dh, auth, comensal_id FROM push_suscripciones
+     WHERE comensal_id = ANY($1::int[])`,
+    [ids]
+  );
+  const entregados = await enviar(
+    rows.map((r) => ({ ...r, mensaje: mensajes.get(r.comensal_id) })),
+    topic
+  );
+  return {
+    dispositivos: rows.length,
+    entregados,
+    con_dispositivo: new Set(rows.map((r) => r.comensal_id)),
+  };
+}
+
+// Nucleo puro: texto del aviso de cobro para un comensal.
+export function mensajeCobro({ total, total_hoy: hoy, total_anterior: anterior }) {
+  const soles = (n) => `S/${n.toFixed(2)}`;
+  let cuerpo;
+  if (hoy > 0 && anterior > 0) {
+    cuerpo = `Debes ${soles(total)}: hoy ${soles(hoy)} + ${soles(anterior)} de días anteriores.`;
+  } else if (hoy > 0) {
+    cuerpo = `Tu almuerzo de hoy: ${soles(hoy)}.`;
+  } else {
+    cuerpo = `Tienes una deuda de ${soles(anterior)}.`;
+  }
+  return {
+    titulo: 'Toca pagar tu almuerzo',
+    cuerpo: `${cuerpo} Toca aquí para pagar con Yape.`,
+    url: '/',
+    tag: 'cobro',
+  };
 }
