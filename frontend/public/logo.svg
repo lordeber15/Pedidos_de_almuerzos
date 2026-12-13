@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Logo de la app: campana de servicio (cloche) blanca sobre rojo -->
+  <rect width="512" height="512" rx="112" fill="#dc2626"/>
+  <g transform="translate(64 40) scale(16)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 17a8 8 0 0 1 16 0"/>
+    <line x1="2.5" y1="17" x2="21.5" y2="17"/>
+    <line x1="4" y1="20" x2="20" y2="20"/>
+    <line x1="12" y1="9" x2="12" y2="7"/>
+    <line x1="10.5" y1="7" x2="13.5" y2="7"/>
+  </g>
+</svg>
