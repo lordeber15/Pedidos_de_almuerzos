@@ -9,6 +9,9 @@ dist/
 # Docker (volumenes locales)
 dbdata/
 
+# Respaldos de la base de datos (scripts/respaldo-db.sh)
+backups/
+
 # OpenSpec (opcional: comentarios de sesion)
 openspec/.session/
 

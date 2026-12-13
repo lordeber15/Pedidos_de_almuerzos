@@ -2,8 +2,8 @@
 
 # Imágenes base fijadas a versiones exactas para builds reproducibles.
 # Deben compartir versión de Alpine: el binario de Node se copia de una a otra.
-ARG NODE_IMAGE=node:20.20.2-alpine3.23
-ARG ALPINE_IMAGE=alpine:3.23.4
+ARG NODE_IMAGE=node:24.24.0-alpine3.24
+ARG ALPINE_IMAGE=alpine:3.24.4
 
 # Imagen oficial de Node: de aquí sale el binario `node` para el runtime.
 FROM ${NODE_IMAGE} AS node

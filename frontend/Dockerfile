@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Imágenes base fijadas a versiones exactas para builds reproducibles.
-ARG NODE_IMAGE=node:20.20.2-alpine3.23
+ARG NODE_IMAGE=node:24.24.0-alpine3.24
 # nginx sin privilegios: corre como usuario no root y escucha en el 8080.
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.31.7-alpine
 

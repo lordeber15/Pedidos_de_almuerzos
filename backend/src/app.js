@@ -22,6 +22,13 @@ const esTimeoutPool = (err) => /timeout exceeded when trying to connect/i.test(e
 export function crearApp() {
   const app = express();
 
+  // Detras del proxy HTTPS (Caddy, Nginx, Cloudflare...) todas las
+  // peticiones llegan desde la IP del proxy. Confiar en los proxies de red
+  // privada hace que req.ip sea la IP real del usuario (X-Forwarded-For):
+  // sin esto, el limite de intentos de PIN bloquearia a toda la oficina.
+  // TRUST_PROXY permite ajustarlo (ver .env.example).
+  app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal');
+
   // CORS: el frontend corre en otro puerto, asi que el navegador hace
   // peticiones cross-origin. Origenes permitidos via CORS_ORIGINS (.env).
   app.use(cors({ origin: callbackCors }));
