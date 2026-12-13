@@ -4,6 +4,7 @@ import { Cargando, IconoAlerta, IconoCalendario, IconoCandado, IconoSaludo } fro
 import { MENSAJE_SIN_PUBLICAR } from './publica/utilidades.js';
 import { useMenuVigente } from './publica/useMenuVigente.js';
 import Marca from './publica/Marca.jsx';
+import BotonAvisos from './publica/BotonAvisos.jsx';
 import PantallaCargando from './publica/PantallaCargando.jsx';
 import Countdown from './publica/Countdown.jsx';
 import PasoPin from './publica/PasoPin.jsx';
@@ -236,6 +237,7 @@ export default function PantallaPublica() {
   return (
     <div className="contenedor">
       <Marca />
+      <BotonAvisos />
 
       {error && (
         <div className="aviso" role="alert">

@@ -2348,3 +2348,50 @@ button.boton-pagar {
   color: var(--text-faint);
   cursor: not-allowed;
 }
+
+/* --------------------------------------------------------------------------
+   Avisos push: "Avisarme cuando salga el menú"
+   -------------------------------------------------------------------------- */
+
+.avisos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: calc(-1 * var(--sp-4)) 0 var(--sp-5);
+}
+
+button.avisos-boton {
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  font-size: var(--fs-sm);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary-dark);
+  border: 1.5px solid var(--primary-soft);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  button.avisos-boton:hover:not(:disabled) {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+}
+
+button.avisos-boton.activo {
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
+.avisos-nota {
+  margin: calc(-1 * var(--sp-4)) auto var(--sp-5);
+  max-width: 32rem;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+}
+
+.avisos .avisos-nota {
+  margin: var(--sp-2) 0 0;
+}

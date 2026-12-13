@@ -3,6 +3,7 @@ import { query } from '../db/pool.js';
 import { parseMenu, MenuFormatError } from '../logic/menuParser.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { requiereAdmin } from '../auth.js';
+import { notificarATodos } from '../logic/notificaciones.js';
 
 export const routerMenu = crearRouter();
 
@@ -23,6 +24,13 @@ routerMenu.post('/publicar', requiereAdmin, async (req, res) => {
   const client = await (await import('../db/pool.js')).getPool().connect();
   try {
     await client.query('BEGIN');
+    // Solo se avisa con el primer menu del dia: corregir y volver a
+    // publicar no manda otra notificacion.
+    const { rowCount: yaPublicadoHoy } = await client.query(
+      `SELECT 1 FROM menus
+       WHERE (creado_en AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date`,
+      [process.env.TZ || 'America/Lima']
+    );
     await client.query('UPDATE menus SET activo = false WHERE activo = true');
     const { rows } = await client.query(
       `INSERT INTO menus (texto_original, entradas, fondos, activo)
@@ -30,6 +38,14 @@ routerMenu.post('/publicar', requiereAdmin, async (req, res) => {
       [texto, JSON.stringify(menu.entradas), JSON.stringify(menu.fondos)]
     );
     await client.query('COMMIT');
+    if (!yaPublicadoHoy) {
+      // Sin await: la respuesta al administrador no espera los envios.
+      notificarATodos({
+        titulo: '¡Ya salió el menú del día!',
+        cuerpo: 'Entra y haz tu pedido antes del cierre.',
+        url: '/',
+      });
+    }
     return res.status(201).json({
       id: rows[0].id,
       entradas: rows[0].entradas,

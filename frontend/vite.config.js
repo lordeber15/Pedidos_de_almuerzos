@@ -11,7 +11,7 @@ export default defineConfig({
     VitePWA({
       // Al desplegar una versión nueva, la app se actualiza sola.
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'logo.svg', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon.ico', 'logo.svg', 'apple-touch-icon-180x180.png', 'push-sw.js'],
       manifest: {
         name: 'Almuerzo de la Oficina',
         short_name: 'Almuerzo',
@@ -47,6 +47,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // Manejo de las notificaciones push (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         // Si el backend se sirve en el mismo dominio bajo /api, que el
         // service worker no lo confunda con una página de la app.
         navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],

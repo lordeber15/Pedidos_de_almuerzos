@@ -49,6 +49,11 @@ export const api = {
   obtenerPrecios: () => pedir('/precios'),
   guardarPrecios: (precios) =>
     pedir('/precios', { method: 'PUT', body: JSON.stringify(precios) }),
+  claveNotificaciones: () => pedir('/notificaciones/clave'),
+  suscribirNotificaciones: (suscripcion) =>
+    pedir('/notificaciones/suscribir', { method: 'POST', body: JSON.stringify(suscripcion) }),
+  desuscribirNotificaciones: (endpoint) =>
+    pedir('/notificaciones/desuscribir', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   infoPago: () => pedir('/pago'),
   urlQrPago: (version) => `${API_URL}/pago/qr?v=${encodeURIComponent(version)}`,
   guardarQrPago: (imagen) =>
