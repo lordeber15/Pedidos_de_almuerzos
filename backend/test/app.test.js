@@ -56,11 +56,11 @@ test('errores del servidor no gastan intentos de PIN', async () => {
   }
 });
 
-test('cliente bloqueado tras 5 fallos recibe 429', async () => {
-  const { limitadorPin } = await import('../src/logic/intentos.js');
+test('cliente bloqueado tras agotar los intentos de PIN recibe 429', async () => {
+  const { limitadorPin, MAX_INTENTOS_PIN } = await import('../src/logic/intentos.js');
   // Simula 5 fallos para la IP local (IPv4 o IPv4 mapeada en IPv6)
   for (const ip of ['127.0.0.1', '::ffff:127.0.0.1']) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < MAX_INTENTOS_PIN; i++) {
       limitadorPin.reservar(ip);
       limitadorPin.confirmarFallo(ip);
     }

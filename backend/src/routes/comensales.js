@@ -1,7 +1,7 @@
 import { crearRouter } from '../router.js';
 import bcrypt from 'bcryptjs';
 import { query } from '../db/pool.js';
-import { pinLookup } from '../logic/pin.js';
+import { pinLookup, pinLookupsAnteriores } from '../logic/pin.js';
 import { pedidoConMonto } from '../logic/totales.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { deliveryDe } from '../logic/precioDelivery.js';
@@ -28,6 +28,15 @@ routerComensales.post('/registro', limitarIntentos(limitadorPin), async (req, re
 
   const hash = await bcrypt.hash(String(pin), 10);
   const lookup = pinLookup(String(pin));
+  // El PIN puede existir con una llave de un pepper anterior (aun sin migrar)
+  const { rows: previos } = await query(
+    'SELECT id FROM comensales WHERE pin_lookup = ANY($1::text[])',
+    [pinLookupsAnteriores(String(pin))]
+  );
+  if (previos.length) {
+    marcarFallo(res);
+    return res.status(409).json({ error: 'Ese PIN ya esta en uso. Elige otro PIN.' });
+  }
   try {
     const { rows } = await query(
       'INSERT INTO comensales (nombre, pin_hash, pin_lookup) VALUES ($1, $2, $3) RETURNING id, nombre',
@@ -53,7 +62,7 @@ const PIN_NO_REGISTRADO = 'PIN_NO_REGISTRADO';
 
 // POST /api/comensales/identificar  { pin }
 // Reidentifica por PIN: devuelve el nombre asociado sin volver a registrarse.
-// Limite: 5 PINs fallidos por cliente -> bloqueo de 15 minutos.
+// Limite: MAX_INTENTOS_PIN fallidos por cliente -> bloqueo de 15 minutos.
 routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req, res) => {
   const { pin } = req.body || {};
   if (!FORMATO_PIN.test(String(pin))) {
@@ -65,7 +74,21 @@ routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req,
     'SELECT id, nombre, pin_hash FROM comensales WHERE pin_lookup = $1',
     [lookup]
   );
-  const fila = rows[0];
+  let fila = rows[0];
+  // Llave creada con un pepper anterior: se verifica y se migra a la actual.
+  if (!fila) {
+    const { rows: previas } = await query(
+      'SELECT id, nombre, pin_hash FROM comensales WHERE pin_lookup = ANY($1::text[]) ORDER BY id',
+      [pinLookupsAnteriores(String(pin))]
+    );
+    for (const previa of previas) {
+      if (await bcrypt.compare(String(pin), previa.pin_hash)) {
+        await query('UPDATE comensales SET pin_lookup = $1 WHERE id = $2', [lookup, previa.id]);
+        fila = previa;
+        break;
+      }
+    }
+  }
   // `codigo` confirma que se consultó la base y el PIN no existe: el
   // frontend lo usa para dar la bienvenida y pedir el nombre, sin confundirlo
   // con cualquier otro 404 (por ejemplo una URL de API mal configurada).

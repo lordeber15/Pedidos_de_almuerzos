@@ -110,7 +110,11 @@ export function limitarIntentos(limitador) {
 }
 
 // Limitadores compartidos por la app.
-export const limitadorPin = crearLimitador();
+// PIN: mas holgado, porque toda una oficina suele salir por la misma IP
+// publica y un PIN "no registrado" tambien es el primer paso normal de un
+// comensal nuevo. 20 intentos / 15 min siguen frenando la fuerza bruta.
+export const MAX_INTENTOS_PIN = 20;
+export const limitadorPin = crearLimitador({ max: MAX_INTENTOS_PIN });
 export const limitadorAdmin = crearLimitador();
 
 setInterval(() => {
