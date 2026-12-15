@@ -113,7 +113,11 @@ export default function TabCobros() {
     try {
       const r = await api.notificarCobro();
       setResultadoAviso(r);
-      notificar(`Aviso de cobro enviado a ${r.avisados} de ${r.deudores} comensal(es).`);
+      notificar(
+        r.dispositivos > 0 && r.entregados === 0
+          ? `No se pudo entregar ningún aviso (${r.dispositivos} dispositivo(s)). Revisa los logs del backend.`
+          : `Aviso entregado en ${r.entregados} de ${r.dispositivos} dispositivo(s); ${r.avisados} de ${r.deudores} comensal(es) con avisos.`
+      );
     } catch (err) {
       setMensaje({ tipo: 'error', texto: err.message });
     } finally {

@@ -44,19 +44,33 @@ export default function BotonAvisos({ tokenAvisos = null }) {
 
   // Comensal identificado en un dispositivo ya suscrito: se liga a él.
   // Si el servidor ya no tiene la suscripción, se vuelve a registrar.
+  // Si la suscripción se hizo con otra clave VAPID (el servidor la cambió),
+  // los avisos ya no llegan: se rehace con la clave actual.
   useEffect(() => {
-    if (estado !== 'activo' || !tokenAvisos) return;
-    navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
-      .then(async (s) => {
-        if (!s) return;
-        try {
-          await api.vincularNotificaciones(s.endpoint, tokenAvisos);
-        } catch (err) {
-          if (err.status === 404) await api.suscribirNotificaciones(s.toJSON(), tokenAvisos);
-        }
-      })
-      .catch(() => {});
+    if (estado !== 'activo') return;
+    (async () => {
+      const reg = await navigator.serviceWorker.ready;
+      let s = await reg.pushManager.getSubscription();
+      if (!s) return;
+      const { clave } = await api.claveNotificaciones();
+      const actual = claveABytes(clave);
+      const usada = s.options?.applicationServerKey
+        ? new Uint8Array(s.options.applicationServerKey)
+        : null;
+      const distinta = usada && (usada.length !== actual.length || usada.some((b, i) => b !== actual[i]));
+      if (distinta) {
+        await s.unsubscribe();
+        s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: actual });
+        await api.suscribirNotificaciones(s.toJSON(), tokenAvisos);
+        return;
+      }
+      if (!tokenAvisos) return;
+      try {
+        await api.vincularNotificaciones(s.endpoint, tokenAvisos);
+      } catch (err) {
+        if (err.status === 404) await api.suscribirNotificaciones(s.toJSON(), tokenAvisos);
+      }
+    })().catch(() => {});
   }, [estado, tokenAvisos]);
 
   async function activar() {

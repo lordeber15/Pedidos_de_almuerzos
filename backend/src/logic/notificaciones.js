@@ -114,7 +114,12 @@ async function enviar(filas, topic) {
         if (err instanceof webpush.WebPushError && [404, 410].includes(err.statusCode)) {
           await borrarSuscripcion(r.endpoint);
         } else {
-          console.error('[push] fallo al enviar:', err.statusCode || err.message);
+          console.error(
+            '[push] fallo al enviar:',
+            err.statusCode || err.message,
+            String(err.body || '').slice(0, 200),
+            new URL(r.endpoint).host
+          );
         }
       }
     })
