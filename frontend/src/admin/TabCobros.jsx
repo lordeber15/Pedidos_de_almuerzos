@@ -39,6 +39,8 @@ export default function TabCobros() {
   const [avisando, setAvisando] = useState(false);
   // Resultado del último aviso de cobro (a quiénes no les llegó).
   const [resultadoAviso, setResultadoAviso] = useState(null);
+  const [avisandoLlegada, setAvisandoLlegada] = useState(false);
+  const [sinAvisoLlegada, setSinAvisoLlegada] = useState(null);
 
   async function recargar() {
     try {
@@ -125,6 +127,22 @@ export default function TabCobros() {
     }
   }
 
+  // Aviso "llegó el almuerzo, ven a recogerlo" a quienes pidieron hoy.
+  async function avisarLlegada() {
+    setMensaje(null);
+    setSinAvisoLlegada(null);
+    setAvisandoLlegada(true);
+    try {
+      const r = await api.notificarLlegada();
+      setSinAvisoLlegada(r.sin_aviso);
+      notificar(`Aviso de llegada entregado en ${r.entregados} de ${r.dispositivos} dispositivo(s).`);
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message });
+    } finally {
+      setAvisandoLlegada(false);
+    }
+  }
+
   const diaPorCerrar =
     porCerrar &&
     (porCerrar === datos?.fecha ? datos : datos?.dias_pendientes.find((d) => d.fecha === porCerrar));
@@ -144,6 +162,20 @@ export default function TabCobros() {
             {avisando ? <Cargando /> : <IconoCloche tam={18} />}
             Avisar que toca pagar
           </button>
+          <button
+            type="button"
+            className="secundario"
+            onClick={avisarLlegada}
+            disabled={avisandoLlegada || datos.pedidos.length === 0}
+          >
+            {avisandoLlegada ? <Cargando /> : <IconoCloche tam={18} />}
+            Avisar que llegó el almuerzo
+          </button>
+          {sinAvisoLlegada?.length > 0 && (
+            <p className="nota">
+              No recibieron el aviso de llegada: <strong>{sinAvisoLlegada.join(', ')}</strong>
+            </p>
+          )}
           {resultadoAviso?.recibieron?.length > 0 && (
             <p className="nota">
               Aviso entregado a: <strong>{resultadoAviso.recibieron.join(', ')}</strong>

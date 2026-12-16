@@ -13,7 +13,7 @@ import {
 } from '../logic/deudas.js';
 import { resumirPedidosPorDia, resumirTiemposPago } from '../logic/estadisticas.js';
 import { deliveryDe, deliveryPorFecha } from '../logic/precioDelivery.js';
-import { mensajeCobro, notificarComensales } from '../logic/notificaciones.js';
+import { MENSAJE_LLEGADA, mensajeCobro, notificarComensales } from '../logic/notificaciones.js';
 import { estadoCierre } from '../logic/cierre.js';
 import { hoy } from './pedidos.js';
 
@@ -188,6 +188,30 @@ routerCobros.post('/notificar-cobro', requiereAdmin, async (req, res) => {
     recibieron: deudores
       .filter((g) => envio.recibieron.has(g.comensal_id))
       .map((g) => g.comensal),
+  });
+});
+
+// POST /api/cobros/notificar-llegada  (admin)
+// Aviso "llego el almuerzo, ven a recogerlo" a quienes pidieron hoy.
+routerCobros.post('/notificar-llegada', requiereAdmin, async (req, res) => {
+  const { rows } = await query(
+    `SELECT DISTINCT p.comensal_id, c.nombre AS comensal
+     FROM pedidos p JOIN comensales c ON c.id = p.comensal_id
+     WHERE p.fecha = $1`,
+    [hoy()]
+  );
+  if (!rows.length) {
+    return res.status(409).json({ error: 'Nadie pidió hoy.' });
+  }
+  const envio = await notificarComensales(
+    new Map(rows.map((r) => [r.comensal_id, MENSAJE_LLEGADA])),
+    'llegada'
+  );
+  return res.json({
+    comensales: rows.length,
+    dispositivos: envio.dispositivos,
+    entregados: envio.entregados,
+    sin_aviso: rows.filter((r) => !envio.recibieron.has(r.comensal_id)).map((r) => r.comensal),
   });
 });
 

@@ -60,6 +60,7 @@ export const api = {
   vincularNotificaciones: (endpoint, token) =>
     pedir('/notificaciones/vincular', { method: 'POST', body: JSON.stringify({ endpoint, token }) }),
   notificarCobro: () => pedir('/cobros/notificar-cobro', { method: 'POST' }),
+  notificarLlegada: () => pedir('/cobros/notificar-llegada', { method: 'POST' }),
   desuscribirNotificaciones: (endpoint) =>
     pedir('/notificaciones/desuscribir', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   infoPago: () => pedir('/pago'),

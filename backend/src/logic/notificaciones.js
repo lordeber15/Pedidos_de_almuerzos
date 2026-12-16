@@ -181,3 +181,11 @@ export function mensajeCobro({ total, total_hoy: hoy, total_anterior: anterior }
     tag: 'cobro',
   };
 }
+
+// Aviso de que el almuerzo ya llego.
+export const MENSAJE_LLEGADA = {
+  titulo: '¡Llegó el almuerzo!',
+  cuerpo: 'Ya está aquí, ven a recogerlo.',
+  url: '/',
+  tag: 'llegada',
+};
