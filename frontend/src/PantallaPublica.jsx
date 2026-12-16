@@ -14,6 +14,13 @@ import PedidoDelDia from './publica/PedidoDelDia.jsx';
 import AvisoDeuda from './publica/AvisoDeuda.jsx';
 import FormularioPedido from './publica/FormularioPedido.jsx';
 
+// Sesión del comensal guardada en el dispositivo (token de 8 h del PIN):
+// al recargar sigue identificado hasta que pulse "Cambiar de comensal".
+const CLAVE_SESION = 'sesion_comensal';
+const sesionGuardada = () => localStorage.getItem(CLAVE_SESION);
+const guardarSesion = (token) =>
+  token ? localStorage.setItem(CLAVE_SESION, token) : localStorage.removeItem(CLAVE_SESION);
+
 export default function PantallaPublica() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -46,9 +53,28 @@ export default function PantallaPublica() {
   const [deuda, setDeuda] = useState(null);
   const [excepcionHoy, setExcepcionHoy] = useState(false);
   const [verificando, setVerificando] = useState(false);
-  // PIN con el que se identificó, solo en memoria: permite volver a
-  // verificar la deuda ("Ya pagué") sin pedirle el PIN otra vez.
+  // Token de la sesión del comensal identificado: permite volver a verificar
+  // la deuda ("Ya pagué") sin pedirle el PIN otra vez.
   const pinIdentificado = useRef('');
+  const [retomando, setRetomando] = useState(() => Boolean(sesionGuardada()));
+
+  // Al abrir o recargar la app se retoma la sesión guardada.
+  useEffect(() => {
+    const token = sesionGuardada();
+    if (!token) return;
+    api
+      .retomarSesion(token)
+      .then((datos) => {
+        if (pinIdentificado.current) return; // ya ingresó un PIN mientras tanto
+        pinIdentificado.current = token;
+        aplicarIdentificacion(datos);
+      })
+      .catch((err) => {
+        if (err.status === 401) guardarSesion(null);
+      })
+      .finally(() => setRetomando(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Al completar los 4 dígitos se entra solo, sin tener que pulsar "Entrar".
   useEffect(() => {
@@ -76,7 +102,7 @@ export default function PantallaPublica() {
     const pinConsultado = pinIdentificado.current;
     try {
       const [datos, m] = await Promise.all([
-        api.identificarPorPin(pinConsultado),
+        api.retomarSesion(pinConsultado),
         api.menuVigente(),
       ]);
       // Si mientras tanto se cambió de persona, la respuesta ya no aplica.
@@ -84,7 +110,10 @@ export default function PantallaPublica() {
       aplicarIdentificacion(datos);
       setMenu(m);
     } catch (err) {
-      if (pinIdentificado.current === pinConsultado) setError(err.message);
+      if (pinIdentificado.current !== pinConsultado) return;
+      // Pasaron las 8 h de la sesión: vuelve a pedir el PIN.
+      if (err.status === 401) cambiarComensal();
+      setError(err.message);
     } finally {
       setVerificando(false);
     }
@@ -98,7 +127,8 @@ export default function PantallaPublica() {
     setEnviando(true);
     try {
       const datos = await api.identificarPorPin(pin);
-      pinIdentificado.current = pin;
+      pinIdentificado.current = datos.token_avisos;
+      guardarSesion(datos.token_avisos);
       aplicarIdentificacion(datos);
       setRecienRegistrado(false);
       setPin('');
@@ -125,7 +155,8 @@ export default function PantallaPublica() {
     setEnviando(true);
     try {
       const datos = await api.registrarComensal(nombre, pin);
-      pinIdentificado.current = pin;
+      pinIdentificado.current = datos.token_avisos;
+      guardarSesion(datos.token_avisos);
       setComensal(datos);
       // Recién registrado: aún no tiene pedido de hoy ni deudas.
       setPedidoHoy(null);
@@ -198,6 +229,7 @@ export default function PantallaPublica() {
 
   function cambiarComensal() {
     pinIdentificado.current = '';
+    guardarSesion(null);
     setComensal(null);
     setPedidoHoy(null);
     setDeuda(null);
@@ -212,7 +244,7 @@ export default function PantallaPublica() {
     setInstrucciones('');
   }
 
-  if (cargandoMenu) return <PantallaCargando />;
+  if (cargandoMenu || retomando) return <PantallaCargando />;
 
   // El día sigue aceptando pedidos si el servidor lo dice y el countdown
   // local no llegó a cero (la hora de cierre ya pasó en esta pantalla).

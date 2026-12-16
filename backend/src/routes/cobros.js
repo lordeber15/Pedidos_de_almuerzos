@@ -181,6 +181,13 @@ routerCobros.post('/notificar-cobro', requiereAdmin, async (req, res) => {
     sin_avisos: deudores
       .filter((g) => !envio.con_dispositivo.has(g.comensal_id))
       .map((g) => g.comensal),
+    // Tienen dispositivo pero el servicio push no lo aceptó en ninguno.
+    fallidos: deudores
+      .filter((g) => envio.con_dispositivo.has(g.comensal_id) && !envio.recibieron.has(g.comensal_id))
+      .map((g) => g.comensal),
+    recibieron: deudores
+      .filter((g) => envio.recibieron.has(g.comensal_id))
+      .map((g) => g.comensal),
   });
 });
 

@@ -6,10 +6,11 @@ export function firmarToken(payload) {
   return jwt.sign(payload, SECRET(), { expiresIn: '12h' });
 }
 
-// Token del comensal, emitido al verificar su PIN. Solo sirve para ligar
-// su dispositivo a los avisos personales; nunca da acceso de administrador.
+// Token del comensal, emitido al verificar su PIN: mantiene su sesion en la
+// app por 8 h y liga su dispositivo a los avisos personales. Nunca da acceso
+// de administrador.
 export function firmarTokenComensal(comensalId) {
-  return jwt.sign({ rol: 'comensal', id: Number(comensalId) }, SECRET(), { expiresIn: '90d' });
+  return jwt.sign({ rol: 'comensal', id: Number(comensalId) }, SECRET(), { expiresIn: '8h' });
 }
 
 // Id del comensal del token, o null si no es valido.

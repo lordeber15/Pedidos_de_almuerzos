@@ -29,6 +29,8 @@ export const api = {
     pedir('/menu/publicar', { method: 'POST', body: JSON.stringify({ texto }) }),
   registrarComensal: (nombre, pin) =>
     pedir('/comensales/registro', { method: 'POST', body: JSON.stringify({ nombre, pin }) }),
+  retomarSesion: (token) =>
+    pedir('/comensales/sesion', { method: 'POST', body: JSON.stringify({ token }) }),
   identificarPorPin: (pin) =>
     pedir('/comensales/identificar', { method: 'POST', body: JSON.stringify({ pin }) }),
   crearPedido: (comensal_id, entrada, fondo, instrucciones) =>

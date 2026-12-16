@@ -144,10 +144,21 @@ export default function TabCobros() {
             {avisando ? <Cargando /> : <IconoCloche tam={18} />}
             Avisar que toca pagar
           </button>
-          {resultadoAviso && resultadoAviso.sin_avisos.length > 0 && (
+          {resultadoAviso?.recibieron?.length > 0 && (
             <p className="nota">
-              Sin avisos activados (cóbrales en persona):{' '}
-              <strong>{resultadoAviso.sin_avisos.join(', ')}</strong>
+              Aviso entregado a: <strong>{resultadoAviso.recibieron.join(', ')}</strong>
+            </p>
+          )}
+          {resultadoAviso?.fallidos?.length > 0 && (
+            <p className="nota">
+              No se pudo entregar (que vuelvan a activar los avisos):{' '}
+              <strong>{resultadoAviso.fallidos.join(', ')}</strong>
+            </p>
+          )}
+          {resultadoAviso?.sin_avisos.length > 0 && (
+            <p className="nota">
+              Sin avisos en su teléfono (deben abrir la app, poner su PIN y activar
+              los avisos): <strong>{resultadoAviso.sin_avisos.join(', ')}</strong>
             </p>
           )}
         </div>

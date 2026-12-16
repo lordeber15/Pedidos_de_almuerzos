@@ -96,10 +96,10 @@ export async function borrarSuscripcion(endpoint) {
 
 // Envia a cada fila { endpoint, p256dh, auth, mensaje }. Borra las
 // suscripciones que el servicio push da por vencidas (404/410) y devuelve
-// cuantas se entregaron.
+// las filas entregadas.
 async function enviar(filas, topic) {
   await clavesVapid();
-  let enviados = 0;
+  const entregadas = [];
   await Promise.all(
     filas.map(async (r) => {
       try {
@@ -109,7 +109,7 @@ async function enviar(filas, topic) {
           // Un aviso del dia pierde sentido tras unas horas.
           { TTL: 6 * 60 * 60, urgency: 'high', topic, timeout: 10000 }
         );
-        enviados += 1;
+        entregadas.push(r);
       } catch (err) {
         if (err instanceof webpush.WebPushError && [404, 410].includes(err.statusCode)) {
           await borrarSuscripcion(r.endpoint);
@@ -124,8 +124,8 @@ async function enviar(filas, topic) {
       }
     })
   );
-  console.log(`[push] ${topic}: ${enviados} de ${filas.length} dispositivo(s)`);
-  return enviados;
+  console.log(`[push] ${topic}: ${entregadas.length} de ${filas.length} dispositivo(s)`);
+  return entregadas;
 }
 
 // Aviso a todos los dispositivos. Nunca lanza: solo registra.
@@ -139,23 +139,27 @@ export async function notificarATodos(mensaje) {
 }
 
 // Aviso personal: `mensajes` es un Map comensal_id -> mensaje. Devuelve
-// { dispositivos, entregados, con_dispositivo: Set de comensal_id }.
+// { dispositivos, entregados, con_dispositivo: Set, recibieron: Set } con
+// los comensal_id que tienen dispositivo y los que lo recibieron en alguno.
 export async function notificarComensales(mensajes, topic) {
   const ids = [...mensajes.keys()];
-  if (!ids.length) return { dispositivos: 0, entregados: 0, con_dispositivo: new Set() };
+  if (!ids.length) {
+    return { dispositivos: 0, entregados: 0, con_dispositivo: new Set(), recibieron: new Set() };
+  }
   const { rows } = await query(
     `SELECT endpoint, p256dh, auth, comensal_id FROM push_suscripciones
      WHERE comensal_id = ANY($1::int[])`,
     [ids]
   );
-  const entregados = await enviar(
+  const entregadas = await enviar(
     rows.map((r) => ({ ...r, mensaje: mensajes.get(r.comensal_id) })),
     topic
   );
   return {
     dispositivos: rows.length,
-    entregados,
+    entregados: entregadas.length,
     con_dispositivo: new Set(rows.map((r) => r.comensal_id)),
+    recibieron: new Set(entregadas.map((r) => r.comensal_id)),
   };
 }
 

@@ -8,7 +8,7 @@ import { deliveryDe } from '../logic/precioDelivery.js';
 import { deudasPendientes, resumenDeuda, tieneExcepcion } from '../logic/deudas.js';
 import { hoy } from './pedidos.js';
 import { limitarIntentos, limitadorPin, marcarFallo } from '../logic/intentos.js';
-import { firmarTokenComensal } from '../auth.js';
+import { comensalDelToken, firmarTokenComensal } from '../auth.js';
 
 export const routerComensales = crearRouter();
 
@@ -109,6 +109,24 @@ routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req,
   // recien cuando el dia cerro (corte horario o cierre manual), porque el
   // delivery se reparte entre el total de pedidos y aun pueden entrar mas
   // comensales.
+  return res.json(await datosComensal(fila, firmarTokenComensal(fila.id)));
+});
+
+// POST /api/comensales/sesion  { token }
+// Retoma la sesion del comensal (token del PIN, valido 8 h) al recargar la
+// app, sin volver a pedir el PIN. Devuelve lo mismo que /identificar, con el
+// mismo token: la sesion no se alarga.
+routerComensales.post('/sesion', async (req, res) => {
+  const { token } = req.body || {};
+  const id = comensalDelToken(token);
+  if (!id) return res.status(401).json({ error: 'Tu sesión expiró. Ingresa tu PIN.' });
+  const { rows } = await query('SELECT id, nombre FROM comensales WHERE id = $1', [id]);
+  if (!rows[0]) return res.status(401).json({ error: 'Tu sesión expiró. Ingresa tu PIN.' });
+  return res.json(await datosComensal(rows[0], String(token)));
+});
+
+// Datos del comensal para la pantalla publica: su pedido de hoy y su deuda.
+async function datosComensal(fila, token) {
   const fecha = hoy();
   const { rows: pedidoHoy } = await query(
     'SELECT id, entrada, fondo, estado, fecha FROM pedidos WHERE comensal_id = $1 AND fecha = $2',
@@ -135,13 +153,13 @@ routerComensales.post('/identificar', limitarIntentos(limitadorPin), async (req,
   const deudas = await deudasPendientes(fecha, fila.id);
   const excepcionHoy = await tieneExcepcion(fila.id, fecha, deudas);
 
-  return res.json({
+  return {
     id: fila.id,
     nombre: fila.nombre,
     pedido_hoy: pedido,
     deuda_pendiente: resumenDeuda(deudas),
     excepcion_hoy: excepcionHoy,
-    // Para ligar este dispositivo a sus avisos personales (cobro).
-    token_avisos: firmarTokenComensal(fila.id),
-  });
-});
+    // Sesion del comensal y vinculo de este dispositivo a sus avisos (cobro).
+    token_avisos: token,
+  };
+}

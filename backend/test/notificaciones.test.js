@@ -61,3 +61,9 @@ test('token de comensal: identifica al comensal y no sirve como admin', () => {
   );
   assert.equal(paso, true);
 });
+
+test('token de comensal: la sesion dura 8 horas', () => {
+  const [, cuerpo] = firmarTokenComensal(7).split('.');
+  const { iat, exp } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString());
+  assert.equal(exp - iat, 8 * 60 * 60);
+});
