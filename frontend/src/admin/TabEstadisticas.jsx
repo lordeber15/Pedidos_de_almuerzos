@@ -8,6 +8,97 @@ const PERIODOS = [7, 30, 90];
 // "27/11" a partir de "2026-11-27".
 const diaMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
+// Minutos a texto legible: "45 min", "2 h 10 min", "1,5 días".
+function duracion(min) {
+  if (min === null || min === undefined) return '—';
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m ? `${h} h ${m} min` : `${h} h`;
+  }
+  const d = Math.round((min / (24 * 60)) * 10) / 10;
+  return `${String(d).replace('.', ',')} ${d === 1 ? 'día' : 'días'}`;
+}
+
+// Tiempos de pago de cada comensal en el periodo.
+function TiemposPago({ datos, dias }) {
+  const t = datos.tiempos_pago;
+  if (!t) return null;
+  const max = Math.max(1, ...t.por_comensal.map((c) => c.promedio_min ?? 0));
+  return (
+    <section className="tarjeta">
+      <h2>Tiempos de pago</h2>
+      <p className="nota">
+        Desde la hora de cierre del día (o desde el pedido, si pidió después)
+        hasta que se marcó pagado, en los últimos {dias} días.
+      </p>
+      {t.por_comensal.length === 0 ? (
+        <Vacio texto="Aún no hay pagos registrados en este periodo." />
+      ) : (
+        <>
+          <div className="resumen">
+            <div className="dato">
+              <span className="dato-etiqueta">Promedio general</span>
+              <span className="dato-valor">{duracion(t.promedio_min)}</span>
+              <span className="dato-sub">{t.pagos} pago(s)</span>
+            </div>
+            <div className="dato cobrado">
+              <span className="dato-etiqueta">Pagan el mismo día</span>
+              <span className="dato-valor">{t.mismo_dia_pct ?? '—'}{t.mismo_dia_pct !== null && '%'}</span>
+              <span className="dato-sub">de los pagos</span>
+            </div>
+            <div className="dato pendiente">
+              <span className="dato-etiqueta">Sin pagar</span>
+              <span className="dato-valor">{t.pendientes}</span>
+              <span className="dato-sub">pedido(s) de días pasados</span>
+            </div>
+          </div>
+          <div className="tabla-envoltura">
+            <table className="tabla">
+              <caption className="solo-lectura">Tiempo de pago por comensal, del más rápido al más lento</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Comensal</th>
+                  <th scope="col">Promedio</th>
+                  <th scope="col">Más tardío</th>
+                  <th scope="col" className="num">Mismo día</th>
+                  <th scope="col" className="num">Pagos</th>
+                  <th scope="col" className="num">Sin pagar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.por_comensal.map((c) => (
+                  <tr key={c.comensal_id}>
+                    <td data-label="Comensal"><strong>{c.comensal}</strong></td>
+                    <td data-label="Promedio">
+                      <span className="semana-pista tiempo-pista" aria-hidden="true">
+                        <span
+                          className="semana-barra"
+                          style={{ width: `${((c.promedio_min ?? 0) / max) * 100}%` }}
+                        />
+                      </span>
+                      {duracion(c.promedio_min)}
+                    </td>
+                    <td data-label="Más tardío">{duracion(c.maximo_min)}</td>
+                    <td className="num" data-label="Mismo día">
+                      {c.mismo_dia_pct === null ? '—' : `${c.mismo_dia_pct}%`}
+                    </td>
+                    <td className="num" data-label="Pagos">{c.pagos}</td>
+                    <td className="num" data-label="Sin pagar">
+                      {c.pendientes > 0 ? <span className="badge pendiente">{c.pendientes}</span> : 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 // Barras de pedidos por día con la línea del promedio. Cada barra muestra
 // su valor al pasar el mouse o enfocarla con el teclado.
 function GraficoPedidos({ serie, promedio, hoy }) {
@@ -279,6 +370,8 @@ export default function TabEstadisticas() {
           </>
         )}
       </section>
+
+      {datos && <TiemposPago datos={datos} dias={datos.dias} />}
     </>
   );
 }

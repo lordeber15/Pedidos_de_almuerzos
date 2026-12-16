@@ -2224,6 +2224,15 @@ button.comensal-banner-cambiar {
   transition: width var(--dur) var(--ease-out);
 }
 
+/* Barrita del tiempo de pago promedio junto al valor, en la tabla */
+.tiempo-pista {
+  display: inline-block;
+  vertical-align: middle;
+  width: 64px;
+  height: 8px;
+  margin-right: 8px;
+}
+
 .semana-valor {
   text-align: right;
   font-variant-numeric: tabular-nums;

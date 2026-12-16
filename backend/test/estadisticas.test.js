@@ -33,3 +33,29 @@ test('sin historial', () => {
   assert.equal(r.maximo, null);
   assert.deepEqual(r.por_dia_semana, []);
 });
+
+test('tiempos de pago por comensal: promedio, maximo, mismo dia y pendientes', async () => {
+  const { resumirTiemposPago } = await import('../src/logic/estadisticas.js');
+  const r = resumirTiemposPago([
+    { comensal_id: 1, comensal: 'Ana', minutos: 10, mismo_dia: true },
+    { comensal_id: 1, comensal: 'Ana', minutos: 30, mismo_dia: true },
+    { comensal_id: 2, comensal: 'Beto', minutos: 1500, mismo_dia: false },
+    { comensal_id: 2, comensal: 'Beto', minutos: 60, mismo_dia: true },
+    { comensal_id: 2, comensal: 'Beto', pendiente: true },
+    { comensal_id: 3, comensal: 'Carla', pendiente: true },
+    { comensal_id: 1, comensal: 'Ana', minutos: -5, mismo_dia: true }, // pago antes del cierre
+  ]);
+  assert.deepEqual(
+    r.por_comensal.map((c) => [c.comensal, c.pagos, c.promedio_min, c.maximo_min, c.mismo_dia_pct, c.pendientes]),
+    [
+      ['Ana', 3, 13, 30, 100, 0],
+      ['Beto', 2, 780, 1500, 50, 1],
+      ['Carla', 0, null, null, null, 1],
+    ]
+  );
+  assert.equal(r.pagos, 5);
+  assert.equal(r.promedio_min, 320);
+  assert.equal(r.mismo_dia_pct, 80);
+  assert.equal(r.pendientes, 2);
+  assert.deepEqual(resumirTiemposPago([]).promedio_min, null);
+});

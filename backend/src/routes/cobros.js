@@ -11,7 +11,7 @@ import {
   permisoVigente,
   sumarMontos,
 } from '../logic/deudas.js';
-import { resumirPedidosPorDia } from '../logic/estadisticas.js';
+import { resumirPedidosPorDia, resumirTiemposPago } from '../logic/estadisticas.js';
 import { deliveryDe, deliveryPorFecha } from '../logic/precioDelivery.js';
 import { mensajeCobro, notificarComensales } from '../logic/notificaciones.js';
 import { estadoCierre } from '../logic/cierre.js';
@@ -199,7 +199,7 @@ routerCobros.get('/estadisticas', requiereAdmin, async (req, res) => {
   const dias = Math.min(90, Math.max(7, Number.parseInt(req.query.dias, 10) || 30));
   const tz = process.env.TZ || 'America/Lima';
 
-  const [pedidosHoy, porDia, sinPedir] = await Promise.all([
+  const [pedidosHoy, porDia, sinPedir, pagos] = await Promise.all([
     query(
       `SELECT p.id, p.comensal_id, c.nombre AS comensal, p.entrada, p.fondo, p.estado,
               to_char(p.creado_en AT TIME ZONE $2, 'HH24:MI') AS hora
@@ -231,6 +231,24 @@ routerCobros.get('/estadisticas', requiereAdmin, async (req, res) => {
        ORDER BY COUNT(*) DESC, c.nombre`,
       [fecha, dias]
     ),
+    // Tiempo de pago: desde la hora de cierre del dia (o desde el pedido si
+    // se hizo despues) hasta que el administrador lo marco pagado. Los
+    // pagados sin hora (anteriores a la migracion 008) quedan fuera.
+    query(
+      `SELECT p.comensal_id, c.nombre AS comensal,
+              p.estado = 'pendiente' AS pendiente,
+              EXTRACT(EPOCH FROM p.pagado_en - GREATEST(
+                p.creado_en,
+                COALESCE((p.fecha + (SELECT hora_cierre FROM config_admin WHERE id = 1)) AT TIME ZONE $3, p.creado_en)
+              )) / 60 AS minutos,
+              (p.pagado_en AT TIME ZONE $3)::date = p.fecha AS mismo_dia
+       FROM pedidos p
+       JOIN comensales c ON c.id = p.comensal_id
+       WHERE p.fecha > $1::date - $2::int AND p.fecha <= $1::date
+         AND ((p.estado = 'pagado' AND p.pagado_en IS NOT NULL)
+              OR (p.estado = 'pendiente' AND p.fecha < $1::date))`,
+      [fecha, dias, tz]
+    ),
   ]);
 
   return res.json({
@@ -242,6 +260,9 @@ routerCobros.get('/estadisticas', requiereAdmin, async (req, res) => {
       sin_pedir: sinPedir.rows,
     },
     ...resumirPedidosPorDia(porDia.rows, fecha),
+    tiempos_pago: resumirTiemposPago(
+      pagos.rows.map((r) => ({ ...r, minutos: r.minutos === null ? null : Number(r.minutos) }))
+    ),
   });
 });
 
